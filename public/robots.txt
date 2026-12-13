@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /*?p=admin
+Disallow: /*?p=chat
+Disallow: /*?p=stafflogin
+Disallow: /*?p=confirm

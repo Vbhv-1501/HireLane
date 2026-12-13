@@ -1,0 +1,1 @@
+{"name":"hirelane/portal","description":"Optional PDF text extraction for Hirelane","require":{"php":">=8.2","smalot/pdfparser":"^2.11"}}

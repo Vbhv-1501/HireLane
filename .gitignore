@@ -1,0 +1,11 @@
+/vendor/
+/storage/*.sqlite
+/storage/*.sqlite-*
+/storage/*.txt
+/storage/*.log
+/storage/*
+!/storage/.gitkeep
+.env
+.env.*
+!.env.example
+/.phpunit.cache/
