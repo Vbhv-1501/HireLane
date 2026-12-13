@@ -1,3 +1,9 @@
+// InfinityFree appends a numeric marker on first visits. Keep real filters and anchors.
+const currentUrl=new URL(window.location.href);
+if(/^[0-9]+$/.test(currentUrl.searchParams.get('i')??'')){
+ currentUrl.searchParams.delete('i');
+ history.replaceState(history.state,'',currentUrl.href);
+}
 const menu=document.querySelector('#menu');
 menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('nav').classList.toggle('show'));
 const accountMenu=document.querySelector('.account');
