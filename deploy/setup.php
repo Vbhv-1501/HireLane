@@ -38,7 +38,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    $error='Setup completed. Rename private/pending-config.php to hosting-config.php in File Manager.';
    if(!rename($pending,$configFile))throw new RuntimeException();
    unset($_SESSION['setup_token']);
-   header('Location: /?p=stafflogin',true,303);
+   header('Location: /stafflogin',true,303);
    exit;
   }catch(Throwable $ex){
    if(isset($db)&&$db->inTransaction())$db->rollBack();
@@ -48,7 +48,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 }
 ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Set up Hirelane</title>
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/brand.css"><link rel="stylesheet" href="/portal.css"></head>
+<link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/brand.css"><link rel="stylesheet" href="/portal.css"></head>
 <body><main class="wrap inner"><form method="post" class="auth card stack">
 <img width="150" src="/hirelane.png" alt="Hirelane"><h2>Set up your website</h2>
 <?php if($error)echo '<p class="error" role="alert">'.htmlspecialchars($error).'</p>';?>

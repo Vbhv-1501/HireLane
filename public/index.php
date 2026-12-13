@@ -8,7 +8,11 @@ ini_set('session.use_strict_mode','1');
 if(!session_start()){http_response_code(500);exit("PHP session storage unavailable.");}
 require dirname(__DIR__).'/db.php';
 function e($v){return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
-function go($path,$message=''){if(!$path)$path="p=jobs";if($message)$_SESSION['flash']=$message;header('Location: ?'.$path,true,303);exit;}
+function go($path,$message=''){
+ if($message)$_SESSION['flash']=$message;
+ parse_str($path,$params);
+ header('Location: '.pageUrl($params),true,303);exit;
+}
 function getv($k,$def=''){return is_string($_GET[$k]??null)?trim($_GET[$k]):$def;}
 function check($ok,$msg='Access denied.'){if(!$ok)throw new DomainException($msg);}
 function role($r){global $role;check($r===$role);}
@@ -50,4 +54,5 @@ if($page==='cv'){
  header('Content-Type: application/octet-stream');header('Content-Disposition: attachment; filename="resume.'.pathinfo($file,PATHINFO_EXTENSION).'"');readfile($path);exit;
 }
 if($_SERVER['REQUEST_METHOD']==='POST')require dirname(__DIR__).'/actions.php';
+ob_start('cleanLinks');
 require dirname(__DIR__).'/views.php';

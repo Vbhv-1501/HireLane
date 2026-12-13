@@ -4,6 +4,7 @@ $visits=val("SELECT COUNT(*) FROM history WHERE category='profile' AND objectid=
 $invites=val('SELECT count(*) FROM invitations WHERE candidate=?',$uid);
 $meetings=val("SELECT count(*) FROM interviews i JOIN applications a ON a.id=i.app WHERE a.seeker=? AND a.stage='Interview' AND i.starts>?", $uid,time());
 $jobs=rows('SELECT j.*,u.company,u.verified'.$open.' ORDER BY j.created DESC,j.id DESC');
+if(!$jobs)$jobs=$samples;
 $skills=array_filter(array_map('trim',explode(',',strtolower($me['skills']))));
 foreach($jobs as &$job)$job['score']=count(array_intersect($skills,array_map('trim',explode(',',strtolower($job['skills'])))));
 unset($job);
@@ -25,7 +26,7 @@ if($tab==='saved')$jobs=array_filter($jobs,fn($j)=>in_array($j['id'],$bookmarks)
 <section class="card stack"><div class="row"><h2>Recommended jobs for you</h2><a href="?p=<?=$tab==='saved'?'saved':'jobs'?>">View all</a></div>
 <div class="tabs"><?php foreach(['matches'=>'By skills','latest'=>'Latest','saved'=>'Saved ('.count($bookmarks).')'] as $key=>$label)echo '<a '.($key===$tab?'aria-current="page"':'').' href="?p=hub&amp;show='.$key.'">'.$label.'</a>';?></div>
 <div class="jobStrip"><?php foreach(array_slice($jobs,0,8) as $j):?>
-<a href="?p=job&amp;id=<?=$j['id']?>"><div class="row"><?=logo($j['owner'])?><small><?=age($j['created'])?></small></div><h3><?=e($j['title'])?></h3><?=brand($j)?><p><?=icon('pin')?> <?=e($j['city'])?></p></a>
+<a href="?p=job&amp;id=<?=$j['id']?>"><div class="row"><?=logo($j['owner'])?><small><?=!empty($j['sample'])?'Preview':age($j['created'])?></small></div><h3><?=e($j['title'])?></h3><?=brand($j)?><p><?=icon('pin')?> <?=e($j['city'])?></p></a>
 <?php endforeach;?></div><?php if(!$jobs)echo '<p>No open jobs here yet.</p>';?>
 <div class="slideControls" hidden><button class="outline" aria-label="Previous jobs">←</button> <button class="outline" aria-label="Next jobs">→</button></div></section>
 <section class="card stack"><div class="row"><h2>Companies hiring</h2><a href="?p=companies">View all</a></div>

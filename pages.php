@@ -28,6 +28,13 @@ case 'companies':
  echo '<section class="card stack">'.logo($c['id']).'<h3>'.brand($c).'</h3><div>'.e($c['bio']).'</div>';external($c['website']);linkTo('p=company&id='.$c['id'],$c['total'].' open roles');echo '</section>';
  }echo '</div>';if(!$companies)blank('No companies with open roles yet.');break;
 case 'job':
+ if(isset($samples[$id])){
+  $j=$samples[$id];
+  echo '<a href="jobs">← All jobs</a>';
+  simpleJob($j);
+  echo '<section class="card stack"><h3>About the role</h3><p>'.e($j['details']).'</p><div class="hint">This example shows how a listing looks. Applications are closed.</div></section>';
+  break;
+ }
  $j=findJob($id);check($j&&(available($j)||can('Jobs')||$j['owner']==$uid||isset($applied[$id])),'This job is no longer available.');
  echo '<a href="?">← All jobs</a><section class="card stack"><div class="identity">'.logo($j['owner']).'<div><h2>'.e($j['title']).'</h2>'.brand($j).'</div></div>';
  info($j);echo '<div>'.e($j['kind']).' · Posted '.age($j['created']).' · Apply by '.e($j['deadline']).'</div><h3>About the role</h3><div class="pre">'.e($j['details']).'</div><h3>About '.brand($j).'</h3><div class="pre">'.e($j['bio']).'</div>';external($j['website']);echo '</section>';

@@ -13,6 +13,10 @@ case 'companyedit':
  foreach(['logo'=>'Logo','cover'=>'Cover photo','evidence'=>'Private verification document (PDF or image)'] as $k=>$label)input($label,$k,'','file','');
  btn('Submit for verification');echo '</form>';linkTo('p=company&id='.$uid,'View company');break;
 case 'company':
+ if(isset($samples[$id])){
+  echo '<h1>'.brand($samples[$id]).'</h1><p>Fictional company · Sample opening</p>';
+  simpleJob($samples[$id]);break;
+ }
  $u=account($id);check($u&&$u['active']&&$u['role']==='employer');$c=company($id);
  if(!empty($c['cover']))media('cover',$id,'cover');
  echo '<section class="card stack">'.logo($id).'<h1>'.brand($u).'</h1><p>'.e($u['bio']).'</p>';external($u['website']);recordView(decode($c['attributes']??''));echo '</section><h2>Open positions</h2>';
