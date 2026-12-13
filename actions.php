@@ -38,7 +38,7 @@ try{
  }
  session_regenerate_id(true);$_SESSION=['id'=>$who,'last'=>time(),'auth'=>hash('sha256',val('SELECT pass FROM users WHERE id=?',$who))];
  $uid=$who;audit('Login',$who,['source'=>substr($ip,0,14)]);
- go($r==='admin'?'p=admin':($r==='employer'?'p=manage':($target?'p=job&id='.$target:'')),'Welcome to Hirelane.');
+ go($r==='admin'?'p=admin':($r==='employer'?'p=manage':($target?'p=job&id='.$target:'p=hub')),'Welcome to Hirelane.');
  }
  check($uid,'Sign in first.');
  $db->beginTransaction();
@@ -49,6 +49,22 @@ try{
  audit($act,$target,['page'=>$page,'tab'=>getv('tab')]);
  }
  switch($act){
+ case 'photo':
+ $file=uploadPrivate('photo','image');
+ check($file,'Choose a photo.');
+ run("INSERT INTO portfolio(uid,section,payload,filekey,created) VALUES(?,'Photo',?,?,?)",$uid,encode(['Caption'=>'Profile photo']),$file,time());
+ break;
+ case 'contactDetails':
+ role('seeker');
+ $url=field('website',300,false);check(!$url||linkSafe($url),'Use an http or https link.');
+ run('UPDATE users SET name=?,city=?,phone=?,website=? WHERE id=?',field('name'),field('city',100,false),field('phone',30,false),$url,$uid);
+ break;
+ case 'summaryField':
+ role('seeker');
+ $key=choice('key',['headline','skills','bio']);
+ $limit=['headline'=>150,'skills'=>500,'bio'=>5000];
+ run("UPDATE users SET $key=? WHERE id=?",field($key,$limit[$key],false),$uid);
+ break;
  case 'profile':
  $company=$role==='employer'?field('company'):'';
  if($company!==$me['company'])run("UPDATE companies SET decision='Pending' WHERE uid=?",$uid);

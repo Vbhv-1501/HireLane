@@ -7,8 +7,13 @@ function icon($name){
 function logo($n){
  if(!empty(company($n)['logo']))return '<img class="logo real" src="?p=asset&amp;area=logo&amp;id='.(int)$n.'" alt="">';
  $i=abs($n-3)%6;
- $shapes=['<path d="M5 5h16v16H5zM22 5h13v13H22zM5 22h13v13H5z"/><circle cx="28" cy="28" r="7"/>','<ellipse cx="20" cy="20" rx="17" ry="8" transform="rotate(-42 20 20)" fill="none" stroke="white" stroke-width="4"/><circle cx="20" cy="20" r="5"/>','<path d="M20 4 38 14 20 24 2 14zM2 21l5-3 13 8 13-8 5 3-18 10zM2 28l5-3 13 8 13-8 5 3-18 10z"/>','<path d="M5 31V9l15 12L35 9v22h-7V23l-8 7-8-7v8z"/>','<path fill-rule="evenodd" d="M20 4a16 16 0 1 0 .1 0M20 12a8 8 0 1 0 .1 0"/><path d="m22 25 5-5 11 12-5 5z"/>','<path d="M20 1l4 14 14 5-14 4-4 15-4-15-14-4 14-5z"/>'];
- return '<svg class="logo c'.$i.'" viewBox="0 0 40 40">'.$shapes[$i].'</svg>';
+ return '<img class="logo real" alt="" src="company-'.$i.'.png">';
+}
+function portrait(){
+ global $uid;
+ $photo=val("SELECT id FROM portfolio WHERE uid=? AND section='Photo' ORDER BY id DESC LIMIT 1",$uid);
+ $src=$photo?'?p=asset&amp;area=entry&amp;id='.$photo:'avatar-'.(($uid+2)%4).'.jpg';
+ return '<img class="face" src="'.$src.'" alt="">';
 }
 function brand($j){return e($j['company']).($j['verified']?' <span class="verified" title="Verified employer">'.icon('tick').'</span>':'');}
 function age($t){$m=floor((time()-$t)/60);return $m<1?'Just now':($m<60?$m.'m ago':($m<1440?floor($m/60).'h ago':floor($m/1440).'d ago'));}
@@ -45,22 +50,9 @@ $bookmarks=$uid?run('SELECT job FROM saved WHERE uid=?',$uid)->fetchAll(PDO::FET
 $applied=$uid?run('SELECT job,id FROM applications WHERE seeker=?',$uid)->fetchAll(PDO::FETCH_KEY_PAIR):[];
 if(!$uid&&!in_array($page,['jobs','companies','company','job','login','register','recover','confirm','stafflogin','pricing','blog','article']))go('p=login');
 ?>
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="<?=e($basePath)?>"><?php seoHead();?><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="brand.css"><script defer src="app.js"></script><script defer src="workspace.js"></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="<?=e($basePath)?>"><?php seoHead();?><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="brand.css"><link rel="stylesheet" href="portal.css"><script defer src="app.js"></script><script defer src="workspace.js"></script></head>
 <body data-rev="<?=e($revision)?>">
-<header><div class="wrap bar"><a class="word" href="?"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#EC2E3A"/><path d="M8 25V11h5v6l10-6v-1h5v15h-5v-8l-10 6v2z" fill="white"/></svg><?=e(cfg('Platform name','Hirelane'))?></a>
-<button type="button" class="mobile plain" id="menu" aria-label="Menu"><?=icon('menu')?></button><nav>
-<?php navLink('jobs','Find jobs');navLink('companies','Companies');
-if($role==='seeker'||!$uid)navLink('saved','Saved jobs');
-if($role==='seeker')navLink('apps','Applications');
-if($role==='employer'){navLink('manage','My jobs');navLink('apps','Applicants');}
-if(in_array($role,['seeker','employer']))navLink('interviews','Interviews');
-if($role==='admin')navLink('admin','Admin panel');
-if(!$uid){navLink('blog','Resources');navLink('pricing','Pricing');}
-if($uid){navLink('profile','Profile');action('logout',0,'Sign out','plain');}?>
-</nav><div class="right">
-<?php if(!$uid):?><a class="employer" href="?p=register&r=employer">For employers</a><a class="outline" href="?p=login">Log in</a><a class="primary" href="?p=register">Sign up</a>
-<?php else:if($role==='employer'):?><a class="primary" href="?p=edit">Post a job</a><?php endif;?>
-<a href="?p=inbox" aria-label="Notifications"><?=icon('bell')?><?=$unread?"<b>$unread</b>":''?></a><a href="?p=profile" class="avatar"><?=e(strtoupper(substr($me['name'],0,1)))?></a><?php endif;?></div></div></header><?php require __DIR__."/nav.php";?>
+<?php require __DIR__.'/nav.php';?>
 <div id="update" hidden><button class="primary" type="button">Updates available · Refresh</button></div>
 <?php foreach(['flash','error'] as $key)if(isset($_SESSION[$key])){echo '<div role="status" class="wrap '.$key.'">'.e($_SESSION[$key]).'</div>';if($role==='employer'&&$key==='error'&&str_contains($_SESSION[$key],'limit'))echo '<div class="wrap"><a class="primary" href="?p=pricing">Review upgrade options</a></div>';unset($_SESSION[$key]);}
 try{
@@ -113,7 +105,7 @@ elseif(!$uid):?><a class="plain" aria-label="Sign in to save" href="?p=login&id=
 <?php foreach(array_slice($companies,0,5) as $c):?><a class="company" href="?p=company&amp;id=<?=$c['id']?>"><?=logo($c['id'])?><span><strong><?=e($c['company'])?></strong><small><?=$c['total']?> open roles</small></span>›</a><?php endforeach;?><a href="?p=companies">All companies <?=icon('arrow')?></a></section>
 </aside></main>
 <?php else:?>
-<main class="wrap inner stack <?= $page==='admin'?'console':''?>">
+<main class="wrap inner stack <?= $page==='admin'?'console':(in_array($page,['hub','manage','portfolio','profile'])?'portal':'')?>">
 <?php require __DIR__.'/pages.php';?>
 </main>
 <?php endif;

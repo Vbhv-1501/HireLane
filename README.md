@@ -1,5 +1,9 @@
 # Hirelane v3 | PHP recruitment marketplace
 
+## InfinityFree deployment
+
+See [the first installation and GitHub update guide](deploy/README.md) for hirelane.rf.gd. The local demo accounts never ship in the release archive.
+
 ## Quick start on Windows
 
 1. Extract the entire ZIP to a private directory such as Documents. Keep it outside htdocs and public_html.

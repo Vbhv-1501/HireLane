@@ -36,7 +36,7 @@ function otp($s,$step){
 function validOtp($s,$v){foreach([-1,0,1] as $d)if(hash_equals(otp($s,intdiv(time(),30)+$d),$v))return true;return false;}
 function challenge($u,$purpose){
  global $demo;
- $base=rtrim(getenv('HIRE_URL')?:($demo?'http://127.0.0.1:8080':''),'/');
+ $base=rtrim(defined('HIRE_ORIGIN')?HIRE_ORIGIN:(getenv('HIRE_URL')?:($demo?'http://127.0.0.1:8080':'')),'/');
  if(!$base)return false;
  $code=bin2hex(random_bytes(32));
  run('DELETE FROM challenges WHERE (uid=? AND purpose=?) OR expires<?',$u['id'],$purpose,time());
@@ -134,7 +134,7 @@ function seoHead(){
  $desc=$m['Meta description']??$m['Description']??cfg('Meta description');
  echo '<title>'.e($title).'</title><meta name="description" content="'.e($desc).'"><meta property="og:title" content="'.e($title).'"><meta property="og:description" content="'.e($desc).'">';
  if($article){
- $base=rtrim(getenv('HIRE_URL')?:'','/');
+ $base=rtrim(defined('HIRE_ORIGIN')?HIRE_ORIGIN:(getenv('HIRE_URL')?:''),'/');
  $url=$m['Canonical URL']??$base.'/blog/'.$article['slug'];
  echo '<link rel="canonical" href="'.e($url).'"><meta property="og:image" content="'.e($base.'/?p=asset&area=article&id='.$article['id']).'">';
  if(!empty($m['Noindex']))echo '<meta name="robots" content="noindex">';

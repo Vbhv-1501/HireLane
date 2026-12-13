@@ -9,3 +9,6 @@
 .env.*
 !.env.example
 /.phpunit.cache/
+/release/
+/hosting-config.php
+/storage/.htaccess

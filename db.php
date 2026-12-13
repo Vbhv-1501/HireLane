@@ -1,8 +1,9 @@
 <?php
 date_default_timezone_set('Asia/Kolkata');
 $demo=PHP_SAPI==='cli-server' && in_array($_SERVER['REMOTE_ADDR'],['127.0.0.1','::1']) && getenv('HIRE_DEMO')==='1';
-$dsn=getenv('HIRE_DSN') ?: 'sqlite:'.__DIR__.'/storage/'.($demo?'demo':'portal').'.sqlite';
-$db=new PDO($dsn,getenv('HIRE_USER')?:null,getenv('HIRE_PASSWORD')?:null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+$dsn=$hosting['dsn']??(getenv('HIRE_DSN') ?: 'sqlite:'.__DIR__.'/storage/'.($demo?'demo':'portal').'.sqlite');
+$db=new PDO($dsn,$hosting['user']??(getenv('HIRE_USER')?:null),$hosting['password']??(getenv('HIRE_PASSWORD')?:null),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+unset($hosting);
 $sqlite=$db->getAttribute(PDO::ATTR_DRIVER_NAME)==='sqlite';
 function run($sql,...$args){global $db;$s=$db->prepare($sql);$s->execute($args);return $s;}
 function rows($sql,...$args){return run($sql,...$args)->fetchAll();}

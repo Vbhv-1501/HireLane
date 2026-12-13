@@ -47,6 +47,8 @@ case 'job':
  }elseif($j['owner']==$uid)linkTo('p=edit&id='.$id,'Edit listing');
  break;
 case 'profile':
+ if($role==='seeker'){require __DIR__.'/candidate-profile.php';break;}
+ echo '<div class="card identity">'.portrait();photoButton();echo '</div>';
  echo '<h1>My profile</h1><section class="card stack"><div>'.e($me['email']).' · '.ucfirst($role).'</div>';
  form('profile');input('Full name','name',$me['name']);
  if($role==='employer')input('Company name','company',$me['company']);
@@ -66,17 +68,23 @@ case 'edit':
  input('Skills, comma separated','skills',$j['skills']??'');area('Responsibilities, requirements and benefits','details',$j['details']??'','required');$extra=one('SELECT * FROM jobinfo WHERE job=?',$id);fields(JOB,decode($extra['attributes']??''));flag('featured','Featured placement (uses a credit)',$extra['featured']??0);selectBox('Visibility','state',['Open','Draft','Paused','Closed'],$j['state']??'Open');btn('Save listing');echo '</form>';break;
 case 'interviews':require __DIR__.'/schedule.php';break;
 case 'manage':
- role('employer');titleRow('My jobs','p=edit','+ Post a job');
+ role('employer');
+ echo '<div class="card welcome row"><div class="identity">'.logo($uid).'<div><small>'.e($me['company']).' · '.($me['verified']?'Verified':'Verification needed').'</small><h1>Hiring dashboard</h1></div></div><a class="primary" href="?p=companyedit">Manage company</a></div>';
+ echo '<div class="work"><aside class="card shortcuts"><h3>Quick links</h3>';
+ foreach(['apps'=>'Review applicants','talent'=>'Find candidates']+$more+['profile'=>'My profile'] as $k=>$label)navLink($k,$label);
+ echo '</aside><div class="stack">';
  $list=rows('SELECT j.*,(SELECT COUNT(*) FROM applications a WHERE a.job=j.id) AS total FROM jobs j WHERE owner=? ORDER BY id DESC',$uid);
  echo '<div class="tiles">';metric('Listings',count($list));metric('Applications',array_sum(array_column($list,'total')));metric('Hired',val("SELECT COUNT(*) FROM applications a JOIN jobs j ON j.id=a.job WHERE owner=? AND stage='Hired'",$uid));echo '</div>';
- if(limitFor($uid,'analytics')){require __DIR__.'/insights.php';require __DIR__.'/stats.php';}else linkTo('p=billing','Upgrade for analytics');
+ echo '<h2>My jobs</h2>';
  if(!$list)blank('Create your first listing to start accepting applications.');
  foreach($list as $j){
  echo '<section class="card stack"><div class="row"><h3><a href="?p=job&id='.$j['id'].'">'.e($j['title']).'</a></h3><span class="badge">'.jobState($j).'</span></div><div class="actions">';
  linkTo('p=apps&id='.$j['id'],$j['total'].' applicants','primary');
  if(!$j['blocked']){linkTo('p=edit&id='.$j['id'],'Edit');linkTo('p=edit&copy=1&id='.$j['id'],'Duplicate');if($j['state']==='Open')action('close',$j['id'],'Close job');}
  echo '</div></section>';
- }break;
+ }
+ if(limitFor($uid,'analytics')){require __DIR__.'/insights.php';require __DIR__.'/stats.php';}else linkTo('p=billing','Upgrade for analytics');
+ echo '</div></div>';break;
 case 'apps':
  check(in_array($role,['seeker','employer']));$hiring=$role==='employer';
  echo '<h1>'.($hiring?'Applicants':'My applications').'</h1><form class="actions card"><input type="hidden" name="p" value="apps"><input type="hidden" name="id" value="'.$id.'">';

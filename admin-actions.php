@@ -8,9 +8,11 @@ case 'staff':
  run("UPDATE users SET active=? WHERE id=? AND role='admin'",(int)isset($_POST['enabled']),$target);
  }else{
  $email=strtolower(field('email',190));check(filter_var($email,FILTER_VALIDATE_EMAIL)&&!val('SELECT COUNT(*) FROM users WHERE email=?',$email),'Invalid or existing address.');
- $pass=field('password',72);check(strlen($pass)>=12,'Use 12+ characters.');
+ $pass=$_POST['password']??null;
+ check(is_string($pass)&&strlen(trim($pass))>=12&&strlen($pass)<=72,'Use a password with at least 12 non-padding characters and at most 72 bytes.');
  run("INSERT INTO users(role,name,email,pass,created) VALUES('admin',?,?,?,?)",field('name'),$email,password_hash($pass,PASSWORD_DEFAULT),time());
  $target=insertId();run('INSERT INTO staff VALUES(?,?)',$target,$r);
+ $msg='Sub-admin created. '.$email.' can sign in through Staff login.';
  }
  audit('Staff access',$target,['rank'=>$r]);break;
 case 'settings':
@@ -58,6 +60,7 @@ case 'article':
  $args=[$kind,$slug,field('title',180),field('content',50000),encode(attrs(META)),$file,$date,$uid];
  if($current)run('UPDATE articles SET kind=?,slug=?,title=?,content=?,metadata=?,image=?,published=?,author=? WHERE id=?',...array_merge($args,[$target]));
  else{run('INSERT INTO articles(kind,slug,title,content,metadata,image,published,author) VALUES(?,?,?,?,?,?,?,?)',...$args);$target=insertId();}
+ $msg=match($mode){'Publish'=>'Published successfully.','Schedule'=>'Scheduled for '.date('d M Y, H:i',$date).' IST.',default=>'Draft saved.'};
  audit('Content '.$mode,$target,['slug'=>$slug]);$next='p=admin&tab=Content&id='.$target;break;
 case 'deleteContent':gate('Content');run('DELETE FROM articles WHERE id=?',$target);$next='p=admin&tab=Content';break;
 case 'plan':

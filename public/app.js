@@ -1,5 +1,37 @@
 const menu=document.querySelector('#menu');
-menu.onclick=()=>document.querySelector('nav').classList.toggle('show');
+menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('nav').classList.toggle('show'));
+const accountMenu=document.querySelector('.account');
+const strip=document.querySelector('.jobStrip');
+if(strip && strip.firstElementChild){
+ const controls=strip.nextElementSibling;
+ const [prev,next]=controls.querySelectorAll('button');
+ const sync=()=>{
+  controls.hidden=strip.scrollWidth<=strip.clientWidth;
+  prev.disabled=strip.scrollLeft<1;
+  next.disabled=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-1;
+ };
+ prev.onclick=()=>strip.scrollBy(-strip.firstElementChild.offsetWidth-16,0);
+ next.onclick=()=>strip.scrollBy(strip.firstElementChild.offsetWidth+16,0);
+ strip.addEventListener('scroll',sync);
+ new ResizeObserver(sync).observe(strip);
+ sync();
+}
+document.addEventListener('click',event=>{
+ if(accountMenu && !accountMenu.contains(event.target)) accountMenu.open=false;
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape' && accountMenu?.open){
+  accountMenu.open=false;
+  accountMenu.querySelector('summary').focus();
+ }
+});
+document.querySelectorAll('.quickUpload input[type=file]').forEach(input=>{
+ input.onchange=()=>{
+  if(!input.files.length)return;
+  if(input.form.elements.version_name) input.form.elements.version_name.value=input.files[0].name;
+  input.form.requestSubmit();
+ };
+});
 document.querySelectorAll('[form="search"]').forEach(el=>el.onchange=()=>el.form.requestSubmit());
 let dirty=false;
 document.addEventListener('input',()=>dirty=true);

@@ -44,3 +44,12 @@ function completion($u){
 function simpleJob($j){
  echo '<article class="card stack"><div class="identity">'.logo($j['owner']).'<div><h3><a href="?p=job&id='.$j['id'].'">'.e($j['title']).'</a></h3>'.brand($j).'</div></div>';info($j);echo '</article>';
 }
+function photoButton(){
+ form('photo',0,'quickUpload');
+ echo '<label class="outline">Upload photo<input required type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label><noscript><button>Save photo</button></noscript></form>';
+}
+function progressPhoto(){
+ global $me;
+ $size=completion($me);
+ echo '<div class="ring done'.$size.'">'.portrait().'<strong>'.$size.'%</strong></div>';
+}

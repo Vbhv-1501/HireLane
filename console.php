@@ -14,8 +14,15 @@ function searchAdmin($options=[]){
 }
 function found($row){global $q;return !$q||str_contains(searchable($row),strtolower($q));}
 echo '<div class="adminlayout"><aside class="sidebar"><strong>'.e($rank).'</strong>';
-foreach($areas as $t)linkTo(consoleLink($t),$t,$tab===$t?'selected':'');
-echo '</aside><section class="stack"><div class="row"><h1>'.e($tab).'</h1><small>'.e($me['name']).' · '.date('d M Y').'</small></div>';
+$labels=['Content'=>'Blog & content','Staff'=>'Sub-admins'];
+foreach($areas as $t)linkTo(consoleLink($t),$labels[$t]??$t,$tab===$t?'selected':'');
+echo '</aside><section class="stack"><div class="row"><h1>'.e($labels[$tab]??$tab).'</h1><small>'.e($me['name']).' · '.date('d M Y').'</small></div>';
+if($tab==='Overview' && (can('Content')||can('Staff'))){
+ echo '<div class="actions">';
+ if(can('Content'))linkTo(consoleLink('Content'),'Write a blog post','primary');
+ if(can('Staff'))linkTo(consoleLink('Staff'),'Create sub-admin');
+ echo '</div>';
+}
 $f=getv('filter','All');$count=0;
 switch($tab){
 case 'Overview':require __DIR__.'/dashboard.php';break;
@@ -80,10 +87,23 @@ case 'Settings':
  else input($k,keyFor($k),$v,'text','');
  }btn('Save platform settings');echo '</form>';break;
 case 'Staff':
- foreach(array_merge(rows("SELECT s.*,u.name,u.active FROM staff s JOIN users u ON u.id=s.uid WHERE rankname<>'Super Admin'"),[[]]) as $r){
- form('staff',$r['uid']??0,'card stack');echo '<h3>'.e($r['name']??'Provision staff account').'</h3>';
- if(!$r){input('Name','name');input('Email','email','','email');input('Temporary password (12+ characters)','password','','password');}else flag('enabled','Allow access',$r['active']);
- selectBox('Access level','rank',array_slice(array_keys(ACCESS),1),$r['rankname']??'Support Manager');btn('Save access');echo '</form>';
+ $roles=array_slice(array_keys(ACCESS),1);
+ form('staff',0,'card stack');
+ echo '<h2>Create sub-admin</h2><p>Use a separate email for each account. Sub-admins sign in through <a href="?p=stafflogin" target="_blank" rel="noopener">Staff login</a> and can change their password in My profile.</p><div class="fields">';
+ input('Full name','name');
+ input('Login email','email','','email','required autocomplete="off"');
+ input('Password (12–72 characters)','password','','password','required autocomplete="new-password" minlength="12" maxlength="72"');
+ selectBox('Access level','rank',$roles,'Admin');
+ echo '</div><details><summary>What can each role access?</summary><dl>';
+ foreach($roles as $roleName)echo '<dt>'.e($roleName).'</dt><dd>'.e(implode(', ',ACCESS[$roleName])).'</dd>';
+ echo '</dl></details>';
+ btn('Create sub-admin');echo '</form><h2>Existing sub-admins</h2>';
+ $staff=rows("SELECT s.*,u.name,u.email,u.active FROM staff s JOIN users u ON u.id=s.uid WHERE rankname<>'Super Admin' ORDER BY s.uid DESC");
+ if(!$staff)blank('No sub-admin accounts yet.');
+ foreach($staff as $r){
+ form('staff',$r['uid'],'card stack');echo '<h3>'.e($r['name']).'</h3><p>'.e($r['email']).'</p>';
+ flag('enabled','Allow access',$r['active']);
+ selectBox('Access level','rank',$roles,$r['rankname']);btn('Save access');echo '</form>';
  }break;
 case 'Audit':
  searchAdmin();foreach(rows('SELECT a.*,u.name FROM audit a LEFT JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 500') as $r)if(found($r))echo '<article class="card"><strong>'.e(($r['name']??'Guest').' · '.$r['event'].' · '.$r['subject']).'</strong><small>'.stamp($r['created']).'</small><p>'.e($r['detail']).'</p></article>';break;

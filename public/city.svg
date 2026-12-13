@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 240">
 <defs><pattern id="windows" width="12" height="15" patternUnits="userSpaceOnUse"><path d="M3 3h5v8H3z" fill="#fff" opacity=".55"/></pattern></defs>
-<circle cx="359" cy="180" r="127" fill="#f9dce1"/>
-<path fill="#f6cdd4" d="M49 240v-30h62v-28h58v-44h32v-24h33v126h147V110h43v70h40v-40h30v100"/>
-<path fill="#e8929d" d="M112 240v-73l60-15v88m60 0V104l49-20v156m39 0v-94h54v94m41 0v-69h66v69"/>
-<path fill="#d86b7e" d="M281 84l19 13v143h-19m93 0v-80h27v80m-229 0v-88l21 13v75"/>
+<circle cx="359" cy="180" r="127" fill="#dce8ff"/>
+<path fill="#c8dbff" d="M49 240v-30h62v-28h58v-44h32v-24h33v126h147V110h43v70h40v-40h30v100"/>
+<path fill="#93b6fa" d="M112 240v-73l60-15v88m60 0V104l49-20v156m39 0v-94h54v94m41 0v-69h66v69"/>
+<path fill="#628ff0" d="M281 84l19 13v143h-19m93 0v-80h27v80m-229 0v-88l21 13v75"/>
 <path fill="url(#windows)" d="M112 240v-73l60-15v88m60 0V104l49-20v156m39 0v-94h54v94m41 0v-69h66v69"/>
-<path fill="#541142" d="M82 240q-5-35 30-22 13-26 31 3 7-13 21-3 5-42 38-22 0-47 34-25 18 4 15 32 33-6 40 20 22-27 40-3 10-40 44-16 39-24 42 14 21-22 37 0 25-44 50-13 24 0 29 35"/>
-<path d="M40 152C95 141 171 24 194 63S96 92 123 62C147 35 229 112 321 64" stroke="#9c385c" stroke-dasharray="6 5" stroke-width="2" fill="none"/>
-<path fill="#EC2E3A" d="m298 50 109-33-65 76-6-27z"/><path fill="#b41e3d" d="m342 93 5-31 60-45-36 75-24-22z"/><path fill="#fff4f6" d="m336 66 71-49-60 45-5 31z"/>
+<path fill="#163c93" d="M82 240q-5-35 30-22 13-26 31 3 7-13 21-3 5-42 38-22 0-47 34-25 18 4 15 32 33-6 40 20 22-27 40-3 10-40 44-16 39-24 42 14 21-22 37 0 25-44 50-13 24 0 29 35"/>
+<path d="M40 152C95 141 171 24 194 63S96 92 123 62C147 35 229 112 321 64" stroke="#4368c3" stroke-dasharray="6 5" stroke-width="2" fill="none"/>
+<path fill="#2856ee" d="m298 50 109-33-65 76-6-27z"/><path fill="#1638b0" d="m342 93 5-31 60-45-36 75-24-22z"/><path fill="#eef4ff" d="m336 66 71-49-60 45-5 31z"/>
 <path fill="white" d="M417 98q2-17 16-14 10-30 35-4 13 0 16 18M177 123q0-12 10-11 12-23 25 0 10 0 11 11"/>
 </svg>

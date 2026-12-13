@@ -1,0 +1,34 @@
+name: Deploy Hirelane to InfinityFree
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: hirelane-infinityfree
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check PHP and package
+        run: |
+          for file in *.php public/*.php deploy/*.php; do php -l "$file"; done
+          python3 deploy/package.py
+      - name: Update installed site
+        env:
+          INFINITYFREE_FTP_PASSWORD: ${{ secrets.INFINITYFREE_FTP_PASSWORD }}
+        run: |
+          if [ -z "$INFINITYFREE_FTP_PASSWORD" ]; then
+            echo "::warning::Deployment inactive. Install the ZIP and add the FTP password secret first."
+            exit 0
+          fi
+          python3 deploy/package.py --update

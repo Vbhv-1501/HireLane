@@ -24,8 +24,10 @@ with sync_playwright() as w:
  goto(s,'p=profile');fill(s,skills='Editing');submit(s,'Save profile')
  goto(s,'q=Studio+role');s.locator('.job h3 a').first.click();submit(s,'Submit application')
  goto(p,'p=apps');assert 'Test Seeker' in p.inner_text('body')
- goto(a,'p=admin&tab=Content');fill(a,title='Portfolio guide',slug='portfolio-guide',content='## Hiring\nBuild a portfolio',seo_title='Guide for your work')
- upload(a,'image');a.select_option('[name=mode]','Publish');submit(a,'Save content')
+ goto(a,'p=admin&tab=Content')
+ a.get_by_text('Category, author & search settings').click()
+ fill(a,title='Portfolio guide',slug='portfolio-guide',content='## Hiring\nBuild a portfolio',seo_title='Guide for your work')
+ upload(a,'image');submit(a,'Publish now')
  s.goto(url[:-1]+'blog/portfolio-guide');assert s.title()=='Guide for your work'
  assert s.locator('img.cover').evaluate('img=>img.naturalWidth')==1
  print('PASS new employer, logo, cover, approval, listing, new seeker, application, article and featured image')
