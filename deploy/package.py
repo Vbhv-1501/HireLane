@@ -65,10 +65,17 @@ def update():
     if not password:
         sys.exit('Set INFINITYFREE_FTP_PASSWORD in GitHub Actions secrets after initial installation.')
     files = payload()
-    remaining = list(files.items())
+    # Publish the PHP entry points and their views before large static assets.
+    priority = ['private/discovery.php', 'private/db.php', 'private/plans.php',
+                'private/core.php', 'private/webhook.php', 'private/ui.php',
+                'private/views.php', 'private/workspace.php', 'private/tools-view.php',
+                'index.php']
+    remaining = [(name, files.pop(name)) for name in priority if name in files]
+    remaining.extend(files.items())
+    attempts = 0
     step = 'connect'
     try:
-        for attempt in range(3):
+        while remaining:
             try:
                 step = 'connect'
                 with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=60) as ftp:
@@ -90,6 +97,7 @@ def update():
                         step = 'publish ' + name
                         ftp.rename(temp, name)
                         remaining.pop(0)
+                        attempts = 0
                         print('Updated', name, flush=True)
                 break
             except ssl.SSLCertVerificationError:
@@ -97,9 +105,10 @@ def update():
             except (ftplib.error_temp, TimeoutError, EOFError, ConnectionError, ssl.SSLEOFError):
                 if not remaining:
                     return
-                if attempt == 2:
+                attempts += 1
+                if attempts >= 4:
                     raise
-                time.sleep(5 * (attempt + 1))
+                time.sleep(5 * attempts)
     except ftplib.all_errors as error:
         # Only surface the FTP status number, never the server response or credentials.
         code = str(error)[:3]
