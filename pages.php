@@ -29,13 +29,13 @@ case 'login':case 'register':
 case 'companies':
  echo '<h1>Companies hiring</h1><div class="tiles">';
  foreach($companies as $c){
- echo '<section class="card stack">'.logo($c['id']).'<h3>'.brand($c).'</h3><div>'.e($c['bio']).'</div>';external($c['website']);linkTo('p=company&id='.$c['id'],$c['total'].' open roles');echo '</section>';
+ echo '<section class="card stack">'.logo($c['id']).'<h3>'.brand($c).'</h3><div>'.e($c['bio']).'</div>';external($c['website']);linkTo('p=company&id='.$c['id'],!empty($c['sample'])?'View sample role':$c['total'].' open roles');echo '</section>';
  }echo '</div>';if(!$companies)blank('No companies with open roles yet.');break;
 case 'job':
  if(isset($samples[$id])){
   $j=$samples[$id];
   echo '<a href="jobs">← All jobs</a>';
-  simpleJob($j);
+  simpleJob($j);linkTo('p=company&id='.$id,'View sample company');
   echo '<section class="card stack"><h3>About the role</h3><p>'.e($j['details']).'</p><div class="hint">This example shows how a listing looks. Applications are closed.</div></section>';
   break;
  }

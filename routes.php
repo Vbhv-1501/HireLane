@@ -5,7 +5,7 @@ $path=trim(substr(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH),strlen($basePa
 if(in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)){
  $params=$_GET;
  if(in_array($path,['','jobs','saved'],true)&&in_array($params['p']??$path,['','jobs','saved'],true)){
-  foreach(['q'=>'','city'=>'','education'=>'','days'=>'0','sort'=>'Most recent','pg'=>'1'] as $key=>$default){
+  foreach(['q'=>'','city'=>'','education'=>'','days'=>'0','sort'=>'Random','pg'=>'1'] as $key=>$default){
    if(($params[$key]??null)===$default)unset($params[$key]);
   }
  }

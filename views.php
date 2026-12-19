@@ -5,7 +5,7 @@ function icon($name){
  return '<svg aria-hidden="true" viewBox="0 0 24 24" class="ico"><path d="'.$paths[$name].'"/></svg>';
 }
 function logo($n){
- if($n<0)return '<img class="logo real" alt="" src="company-'.(-1-$n).'.png">';
+ if($n<0)return sampleLogo($n);
  if(!empty(company($n)['logo']))return '<img class="logo real" src="?p=asset&amp;area=logo&amp;id='.(int)$n.'" alt="">';
  $i=abs($n-3)%6;
  return '<img class="logo real" alt="" src="company-'.$i.'.png">';
@@ -51,10 +51,13 @@ function jobState($j){return $j['blocked']?'Blocked':($j['state']==='Open'&&$j['
 $open=" FROM jobs j LEFT JOIN job_pay z ON z.job=j.id JOIN users u ON u.id=j.owner WHERE j.state='Open' AND j.blocked=0 AND u.active=1 AND j.deadline>='".date('Y-m-d')."'";
 $companies=rows("SELECT u.id,u.company,u.verified,u.bio,u.website,COUNT(j.id) AS total".$open." GROUP BY u.id,u.company,u.verified,u.bio,u.website ORDER BY total DESC,u.id");
 $samples=[];
-if($demo&&!$companies&&in_array($page,['jobs','hub','companies','company','job'],true)){
+if(in_array($page,['jobs','hub','companies','company','job'],true)){
  require __DIR__.'/samples.php';
- $samples=sampleOpenings();
- $companies=array_values($samples);
+ $allSamples=sampleOpenings();
+ $slots=max(0,8-array_sum(array_column($companies,'total')));
+ $samples=array_slice($allSamples,0,$slots,true);
+ $companies=array_merge($companies,array_values($samples));
+ if(in_array($page,['company','job'])&&$id<0)$samples=$allSamples;
 }
 $q=getv('q');$city=getv('city');$firm=(int)getv('firm');
 $unread=$uid?val('SELECT count(*) FROM notices WHERE uid=? AND seen=0',$uid):0;
@@ -71,22 +74,17 @@ try{
 if($page==='jobs'||$page==='saved'):
 $saved=$page==='saved';if($saved)role('seeker');
 $filters=SEARCH_OPTIONS;
-$sort=getv('sort','Most recent');
+$sort=getv('sort','Random');
 if($q&&$role==='seeker'&&!getv('pg'))logview('search',0,$q);
 $terms=searchTerms($_GET);
 [$where,$args]=jobQuery($terms,$saved?$uid:0);
 $total=(int)val('SELECT COUNT(*)'.$where,...$args);
 $pg=max(1,min((int)getv('pg'),(int)ceil($total/8)));
-$order=$sort==='Highest salary'?'COALESCE(z.high_inr,j.ceiling*100000) DESC':'promoted DESC';
-$jobs=rows('SELECT j.*,u.company,u.verified,z.low_inr,z.high_inr,z.unit,i.attributes AS extra,COALESCE(i.featured+i.sponsored,0) AS promoted'.$where." ORDER BY $order,j.created DESC,j.id DESC LIMIT 8 OFFSET ".(($pg-1)*8),...$args);
-if(!$jobs&&$samples){
- $jobs=$samples;
- if($sort==='Highest salary')usort($jobs,fn($a,$b)=>$b['ceiling']<=>$a['ceiling']);
-}
+$order=$sort==='Highest salary'?'COALESCE(z.high_inr,j.ceiling*100000) DESC,j.created DESC,j.id DESC':($sort==='Most recent'?'promoted DESC,j.created DESC,j.id DESC':($sqlite?'RANDOM()':'RAND()'));
+$jobs=rows('SELECT j.*,u.company,u.verified,z.low_inr,z.high_inr,z.unit,i.attributes AS extra,COALESCE(i.featured+i.sponsored,0) AS promoted'.$where." ORDER BY $order LIMIT 8 OFFSET ".(($pg-1)*8),...$args);
 if($samples){
-$jobs=array_filter($jobs,function($j)use($saved,$bookmarks,$firm,$q,$city,$filters){
- if(!empty($j['sample'])&&getv('days'))return false;
- if(getv('verified')&&!$j['verified']||getv('days')&&$j['created']<time()-86400*(int)getv('days'))return false;
+$previews=array_filter($samples,function($j)use($saved,$bookmarks,$firm,$q,$city,$filters){
+ if(getv('days')||getv('verified'))return false;
  if(getv('education')&&stripos(decode($j['extra'])['Education']??'',getv('education'))===false)return false;
  if(($saved&&!in_array($j['id'],$bookmarks))||($firm&&$j['owner']!=$firm)||!matches($j,$q,$city))return false;
  foreach($filters as $key=>[$label,$opts]){
@@ -94,8 +92,12 @@ $jobs=array_filter($jobs,function($j)use($saved,$bookmarks,$firm,$q,$city,$filte
  if(!empty($_GET[$key])&&!in_array(in_array($key,['exp','pay'])?$opts[$idx]:$v,(array)$_GET[$key],true))return false;
  }return true;
 });
-$total=count($jobs);
+$jobs=array_merge($jobs,array_values($previews));
+if($sort==='Highest salary')usort($jobs,fn($a,$b)=>$b['ceiling']<=>$a['ceiling']);
+elseif($sort==='Random')shuffle($jobs);
 }
+$previewCount=count($previews??[]);
+
 $base=$saved?'?p=saved':'?';
 ?>
 <div class="hero"><div class="wrap">
@@ -114,7 +116,7 @@ $base=$saved?'?p=saved':'?';
 <div class="stack results"><?php if($saved&&$total>=2):?>
 <details class="card"><summary>Compare saved jobs on this page</summary>
 <?php foreach($jobs as $item)echo '<div class="event"><strong>'.e($item['title'].' · '.$item['company']).'</strong><p>'.e(salaryText($item).' · '.$item['mode'].' · '.$item['city'].' · '.$item['exp'].'+ years').'</p><small>Apply by '.e($item['deadline']).'</small></div>';?>
-</details><?php endif;?><div class="row"><h2><?=$total?> <?=$saved?'saved':($samples?'sample':'open')?> job<?=$total===1?'':'s'?></h2><label class="sort">Sort by <select form="search" name="sort"><option>Most recent</option><option <?=$sort==='Highest salary'?'selected':''?>>Highest salary</option></select></label></div>
+</details><?php endif;?><div class="row"><h2><?=$total?> <?=$saved?'saved':'open'?> job<?=$total===1?'':'s'?><?php if($previewCount):?> · <?=$previewCount?> sample<?=$previewCount===1?'':'s'?><?php endif;?></h2><label class="sort">Sort by <select form="search" name="sort"><option <?=$sort==='Random'?'selected':''?>>Random</option><option <?=$sort==='Most recent'?'selected':''?>>Most recent</option><option <?=$sort==='Highest salary'?'selected':''?>>Highest salary</option></select></label></div>
 <?php if($firm):?><a href="?">Clear company filter ×</a><?php endif;
 if(!$jobs)blank($saved?'No matching saved openings. Use the bookmark icon to save a job.':'No matches. Try a broader search or clear the filters.');
 foreach($jobs as $j):$jid=$j['id'];?>
@@ -131,7 +133,7 @@ elseif(!$uid):?><a class="plain" aria-label="Sign in to save" href="?p=login&id=
 <?php if(!$uid||$role==='seeker'):?><section class="card alert"><img src="mail.svg" alt=""><h3>Get job alerts</h3><p>Be the first to know about new roles matching your search.</p>
 <?php if(!$uid):?><a class="primary" href="?p=login"><?=icon('bell')?> Create alert</a><?php else:form('alert');hiddenField('filters',encode($terms));$other=array_diff_key($terms,['q'=>1,'city'=>1]);if($other)echo '<small>'.e(searchLabel($other)).'</small>';input('Keywords','keyword',$q,'text','');input('Location','city',$city,'text','');btn('Create alert');echo '</form>';endif;?></section><?php endif;?>
 <section class="card"><h3>Companies hiring</h3>
-<?php foreach(array_slice($companies,0,5) as $c):?><a class="company" href="?p=company&amp;id=<?=$c['id']?>"><?=logo($c['id'])?><span><strong><?=e($c['company'])?></strong><small><?=$c['total']?> open roles</small></span>›</a><?php endforeach;?><a href="?p=companies">All companies <?=icon('arrow')?></a></section>
+<?php foreach(array_slice($companies,0,5) as $c):?><a class="company" href="?p=company&amp;id=<?=$c['id']?>"><?=logo($c['id'])?><span><strong><?=e($c['company'])?></strong><small><?=!empty($c['sample'])?'Sample company':$c['total'].' open roles'?></small></span>›</a><?php endforeach;?><a href="?p=companies">All companies <?=icon('arrow')?></a></section>
 </aside></main>
 <?php else:?>
 <main class="wrap inner stack <?= $page==='admin'?'console':(in_array($page,['hub','manage','portfolio','profile'])?'portal':'')?>">
