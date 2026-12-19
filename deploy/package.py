@@ -7,6 +7,7 @@ from pathlib import Path
 import secrets
 import ssl
 import sys
+import time
 import zipfile
 
 root = Path(__file__).resolve().parents[1]
@@ -64,21 +65,47 @@ def update():
     if not password:
         sys.exit('Set INFINITYFREE_FTP_PASSWORD in GitHub Actions secrets after initial installation.')
     files = payload()
-    with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=60) as ftp:
-        ftp.connect('ftpupload.net', 21)
-        ftp.login('if0_43453770', password)
-        ftp.prot_p()
-        ftp.cwd('/hirelane.rf.gd/htdocs')
-        ftp.voidcmd('TYPE I')
-        if not ftp.size('private/hosting-config.php'):
-            sys.exit('Run the first-time installer before updating.')
-        for name, data in files.items():
-            # Keep the old file intact until the full transfer succeeds.
-            temp = name.rsplit('/', 1)[0] + '/' if '/' in name else ''
-            temp += 'hl-stage-' + secrets.token_hex(8) + '.php'
-            ftp.storbinary('STOR ' + temp, io.BytesIO(data))
-            ftp.rename(temp, name)
-            print('Updated', name)
+    remaining = list(files.items())
+    step = 'connect'
+    try:
+        for attempt in range(3):
+            try:
+                step = 'connect'
+                with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=60) as ftp:
+                    ftp.connect('ftpupload.net', 21)
+                    step = 'authenticate'
+                    ftp.login('if0_43453770', password)
+                    ftp.prot_p()
+                    step = 'check installation'
+                    ftp.cwd('/hirelane.rf.gd/htdocs')
+                    ftp.voidcmd('TYPE I')
+                    if not ftp.size('private/hosting-config.php'):
+                        sys.exit('Run the first-time installer before updating.')
+                    while remaining:
+                        name, data = remaining[0]
+                        step = 'upload ' + name
+                        temp = name.rsplit('/', 1)[0] + '/' if '/' in name else ''
+                        temp += 'hl-stage-' + secrets.token_hex(8) + '.php'
+                        ftp.storbinary('STOR ' + temp, io.BytesIO(data))
+                        step = 'publish ' + name
+                        ftp.rename(temp, name)
+                        remaining.pop(0)
+                        print('Updated', name, flush=True)
+                break
+            except ssl.SSLCertVerificationError:
+                raise
+            except (ftplib.error_temp, TimeoutError, EOFError, ConnectionError, ssl.SSLEOFError):
+                if not remaining:
+                    return
+                if attempt == 2:
+                    raise
+                time.sleep(5 * (attempt + 1))
+    except ftplib.all_errors as error:
+        # Only surface the FTP status number, never the server response or credentials.
+        code = str(error)[:3]
+        status = code if code.isdigit() else type(error).__name__
+        print(f'::error::FTPS failed during {step} ({status}). {len(remaining)} files remaining.')
+        raise SystemExit(1) from None
 
 
 if __name__ == '__main__':
