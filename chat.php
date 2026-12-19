@@ -13,9 +13,19 @@ if(!$id)blank('Choose a conversation or open a candidate, application or invitat
 else{
  $peer=account($id);check(contact($me,$peer));
  echo '<section class="card stack"><div class="row"><h3>'.e($peer['company']?:$peer['name']).'</h3>';action('blockPeer',$id,'Block');echo '</div>';
+ echo '<details'.($q||getv('before')?' open':'').'><summary>Search conversation history</summary><form class="actions">';
+ hiddenField('p','chat');hiddenField('id',$id);input('Find messages','q',$q,'search','');btn('Search');echo '</form>';
+ $before=(int)getv('before',PHP_INT_MAX);
+ $older=rows("SELECT * FROM messages WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND id<? AND INSTR(LOWER(body),LOWER(?))>0 ORDER BY id DESC LIMIT 51",$uid,$id,$id,$uid,$before,$q);
+ foreach(array_slice($older,0,50) as $m){
+ echo '<div class="event pre"><small>'.e(($m['sender']==$uid?'You':$peer['name']).' · '.stamp($m['created'])).'</small>'.e($m['body']).'</div>';
+ if($m['filekey'])linkTo('p=asset&area=message&id='.$m['id'],'Open attachment');
+ }
+ if(count($older)>50)linkTo('p=chat&id='.$id.'&before='.$older[49]['id'].'&q='.urlencode($q),'Older messages');
+ if(!$older)blank('No messages found.');echo '</details>';
  echo '<div id="messages" data-peer="'.$id.'" aria-live="polite"></div><small id="presence"></small>';
  form('chat',$id,'stack compose');area('Message','body','','maxlength="3000"');input('Attach image or PDF','attachment','','file','');
- if($role==='seeker'&&$me['cv'])flag('share','Send my résumé instead of attachment');btn('Send');echo '</form>';
+ if($role==='seeker'&&$me['cv'])flag('share','Share my CV · the employer needs a paid unlock for documents');btn('Send');echo '</form>';
  linkTo('p=support&peer='.$id,'Report conversation','');echo '</section>';
 }
 echo '</div>';

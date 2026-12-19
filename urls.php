@@ -4,7 +4,7 @@ const PAGE_PATHS=[
  'jobs','saved','companies','login','stafflogin','register','recover','confirm','pricing','blog',
  'hub','profile','portfolio','resume','apps','thread','invites','interviews','inbox','history',
  'manage','edit','companyedit','talent','pool','candidate','compare','team','billing','invoice',
- 'chat','security','tools','support','admin'
+ 'document','chat','security','tools','support','admin'
 ];
 
 function pageUrl(array $params){

@@ -25,6 +25,13 @@ $links=['Resume'=>'Résumé']+$blocks+$sections+['preferences'=>'Career & privac
 <?php
 if(isset($_SESSION['extract'])){
  echo '<section class="card stack"><h3>Extracted résumé text</h3><div class="pre">'.e($_SESSION['extract']).'</div></section>';
+ $text=$_SESSION['extract'];
+ form('importResume');echo '<small>Review the detected fields. Blank fields keep your current details.</small>';
+ foreach(['phone'=> '/[+]?[0-9][0-9 ()-]{8,18}[0-9]/','skills'=>'/^ *(?:technical |key )?skills *[:-] *(.+)$/im','headline'=>'/^(?:headline|title|designation) *[:-] *(.+)$/im','website'=>'~https?://[^ <>\s]+~i'] as $key=>$pattern){
+  preg_match($pattern,$text,$match);
+  input(ucfirst($key),$key,trim($match[1]??$match[0]??''),'text','');
+ }
+ btn('Save reviewed details');echo '</form>';
  unset($_SESSION['extract']);
 }
 foreach(['Resume'=>'Résumé']+$blocks+$sections as $section=>$label){

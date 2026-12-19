@@ -36,7 +36,7 @@ try{
  $db->commit();if($demo||getenv('HIRE_FROM'))challenge(account($who),'verify');
  run('UPDATE revisions SET rev=rev+1');
  }
- session_regenerate_id(true);$_SESSION=['id'=>$who,'last'=>time(),'auth'=>hash('sha256',val('SELECT pass FROM users WHERE id=?',$who))];
+ session_regenerate_id(true);$_SESSION=['referral'=>$_SESSION['referral']??null,'id'=>$who,'last'=>time(),'auth'=>hash('sha256',val('SELECT pass FROM users WHERE id=?',$who))];
  $uid=$who;audit('Login',$who,['source'=>substr($ip,0,14)]);
  go($r==='admin'?'p=admin':($r==='employer'?'p=manage':($target?'p=job&id='.$target:'p=hub')),'Welcome to Hirelane.');
  }
@@ -49,6 +49,24 @@ try{
  audit($act,$target,['page'=>$page,'tab'=>getv('tab')]);
  }
  switch($act){
+ case 'unlockMessage':case 'unlockProfile':case 'unlockApplication':
+ role('employer');$app=$act==='unlockApplication';
+ $source=$act==='unlockMessage'?sharedDocument($target):cvSource($app,$target);check($source,'CV unavailable.');
+ [$student,$file]=$source;
+ if(!unlockedCV($uid,$student)){
+  credit($uid,'resume');
+  run('INSERT INTO cv_unlocks VALUES(?,?,?,?)',$uid,$student,date('Y-m'),time());
+  audit('Student CV unlocked',$student,['application'=>$app?$target:0]);
+ }
+ $db->commit();if($act==='unlockMessage')go('p=asset&area=message&id='.$target);go($app?'p=cv&id='.$target:'p=resumeFile&id='.$student);
+ case 'timezone':
+ $zone=choice('zone',DateTimeZone::listIdentifiers());
+ run('DELETE FROM timezones WHERE uid=?',$uid);run('INSERT INTO timezones VALUES(?,?)',$uid,$zone);break;
+ case 'erasure':
+ check(in_array($role,['employer','seeker'])&&isset($_POST['confirm']),'Confirm the request first.');
+ check(!val("SELECT 1 FROM tickets WHERE uid=? AND subject='Account deletion request' AND state='Open'",$uid),'A request is already open.');
+ run("INSERT INTO tickets(uid,category,subject,priority,state,created) VALUES(?,'Privacy','Account deletion request','High','Open',?)",$uid,time());
+ $msg='Request sent to support for review. Your account remains active.';$next='p=support';break;
  case 'photo':
  $file=uploadPrivate('photo','image');
  check($file,'Choose a photo.');
@@ -77,9 +95,17 @@ try{
  case 'publish':
  role('employer');$old=findJob($target);check(!$target||($old&&$old['owner']==$uid&&!$old['blocked']));
  $date=field('deadline',10);check(strtotime($date)&&date('Y-m-d',strtotime($date))===$date&&$date>=date('Y-m-d'),'Select a valid deadline from today onwards.');
- $min=num('pay');$max=num('ceiling');check($max>=$min,'Maximum salary must be at least the minimum.');
+ $unit=isset($_POST['unit'])?choice('unit',PAY_UNITS):PAY_UNITS[0];
+ foreach(['pay','ceiling'] as $key){
+  $v=field($key,12);
+  check(preg_match('/^[0-9]+([.][0-9]{1,2})?$/D',$v)&&$v<=10000000,'Enter a valid pay range.');
+  if($unit!==PAY_UNITS[0])check((float)$v===(float)(int)$v,'Enter whole rupees for monthly pay.');
+  $annual[$key]=(int)round($v*($unit===PAY_UNITS[0]?100000:12));
+ }
+ $min=(int)floor($annual['pay']/100000);$max=(int)ceil($annual['ceiling']/100000);
+ check($annual['ceiling']>=$annual['pay'],'Maximum salary must be at least the minimum.');
  $state=choice('state',['Draft','Open','Closed','Paused']);
- $data=attrs(JOB);$co=company($uid);$start=strtotime($data['Publish at']??'')?:0;
+ $data=attrs(JOB);check(substr_count($data['Screening questions']??'',chr(10))<10,'Use up to ten screening questions.');$co=company($uid);$start=strtotime($data['Publish at']??'')?:0;
  if($state==='Open'){
  check(!isset($data['Max experience'])||$data['Max experience']>=num('exp',60),'Maximum experience is below minimum.');
  check($co&&$me['city']&&$me['website']&&$me['bio'],'Complete your profile and company details before publishing.');
@@ -93,6 +119,8 @@ try{
  $args=[field('title'),field('city',100),choice('mode',$modes),choice('kind',$kinds),num('exp',60),$min,$max,field('skills',500),field('details',12000),$state,$date];
  if($target)run('UPDATE jobs SET title=?,city=?,mode=?,kind=?,exp=?,pay=?,ceiling=?,skills=?,details=?,state=?,deadline=? WHERE id=?',...array_merge($args,[$target]));
  else{run('INSERT INTO jobs(title,city,mode,kind,exp,pay,ceiling,skills,details,state,deadline,owner,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',...array_merge($args,[$uid,time()]));$target=insertId();}
+ run('DELETE FROM job_pay WHERE job=?',$target);
+ run('INSERT INTO job_pay VALUES(?,?,?,?)',$target,$annual['pay'],$annual['ceiling'],$unit);
  $before=one('SELECT * FROM jobinfo WHERE job=?',$target);
  $feature=(int)isset($_POST['featured']);
  if($feature&&empty($before['featured']))credit($uid,'featured');
@@ -100,8 +128,7 @@ try{
  run('INSERT INTO jobinfo VALUES(?,?,?,?)',$target,$feature,$before['sponsored']??0,encode($data));
  $j=findJob($target);
  if(available($j)&&!available($old)){
- $sent=[];foreach(rows('SELECT * FROM alerts') as $a)if(!isset($sent[$a['uid']])&&matches($j,$a['keyword'],$a['city'])){
- notice($a['uid'],'New opening • '.$j['title'].' at '.$me['company'],'p=job&id='.$target);$sent[$a['uid']]=true;}
+ openingAlerts($target);
  }
  $next='p=manage';$msg='Listing saved as '.$state.'.';break;
  case 'close':
@@ -112,19 +139,67 @@ try{
  check(available(findJob($target)),'Listing unavailable.');run('INSERT INTO saved VALUES(?,?)',$uid,$target);$msg='Job saved.';}else $msg='Bookmark removed.';break;
  case 'alert':
  role('seeker');$q=field('keyword',120,false);$city=field('city',100,false);
- check(!one('SELECT id FROM alerts WHERE uid=? AND keyword=? AND city=?',$uid,$q,$city),'You already follow this search.');
- run('INSERT INTO alerts(uid,keyword,city) VALUES(?,?,?)',$uid,$q,$city);$msg='Job alert created.';break;
+ $terms=searchTerms(['q'=>$q,'city'=>$city]+decode(field('filters',3000,false)));
+ $json=encode($terms);
+ check(!val('SELECT 1 FROM saved_searches WHERE uid=? AND filters=?',$uid,$json),'You already follow this search.');
+ run('INSERT INTO saved_searches(uid,filters) VALUES(?,?)',$uid,$json);$msg='Job alert created.';break;
+ case 'removeSearch':role('seeker');run('DELETE FROM saved_searches WHERE id=? AND uid=?',$target,$uid);break;
+ case 'followCompany':
+ role('seeker');$company=account($target);
+ check($company&&$company['active']&&$company['role']==='employer');
+ if(!run('DELETE FROM follows WHERE uid=? AND company=?',$uid,$target)->rowCount())run('INSERT INTO follows VALUES(?,?)',$uid,$target);
+ break;
  case 'unfollow':role('seeker');run('DELETE FROM alerts WHERE uid=? AND id=?',$uid,$target);break;
+ case 'referral':
+ role('seeker');check(available(findJob($target)));
+ if(!val('SELECT 1 FROM referrals WHERE uid=? AND job=?',$uid,$target))run('INSERT INTO referrals VALUES(?,?,?)',bin2hex(random_bytes(16)),$uid,$target);
+ $msg='Referral link ready.';break;
  case 'apply':
  role('seeker');$j=findJob($target);check(available($j),'This job is closed.');
  check(!one('SELECT id FROM applications WHERE seeker=? AND job=?',$uid,$target),'Already applied.');
  $limit=(int)cfg('Daily applications','100');check(val('SELECT count(*) FROM applications WHERE seeker=? AND created>=?',$uid,strtotime('today'))<$limit,'Daily application limit reached.');
+ $answers=[];
+ foreach(screening($target) as $n=>$question)$answers[]=[$question,field('answer'.$n,1500)];
  $cv=uploadCV($me['cv']);check($cv||$me['skills'],'Add skills to your profile or upload a résumé.');
  run("INSERT INTO applications(job,seeker,letter,cv,stage,created) VALUES(?,?,?,?,'Applied',?)",$target,$uid,field('letter',3000,false),$cv,time());
  $aid=insertId();
+ if(($_SESSION['referral'][0]??0)==$target){
+  $code=$_SESSION['referral'][1];
+  if(val('SELECT 1 FROM referrals WHERE code=? AND job=? AND uid<>?',$code,$target,$uid))run('INSERT INTO referred_apps VALUES(?,?)',$aid,$code);
+ }
+ if($answers)run('INSERT INTO screening_answers VALUES(?,?)',$aid,encode($answers));
  run("UPDATE invitations SET state='Applied' WHERE candidate=? AND job=?",$uid,$target);
  notice($uid,'Application received · '.$j['title'],'p=thread&id='.$aid);run('INSERT INTO events(app,actor,message,created) VALUES(?,?,?,?)',$aid,$uid,'Applied',time());
  $next='p=thread&id='.$aid;notice($j['owner'],$me['name'].' applied for '.$j['title'],$next);$msg='Application submitted.';break;
+ case 'hiringTask':case 'taskResponse':
+ $a=application($target);$kind=choice('kind',['Assessment','Offer']);
+ check($a&&$a['stage']===$kind,'This stage has changed.');
+ if($act==='hiringTask'){
+  role('employer');
+  check(!val('SELECT 1 FROM hiring_tasks WHERE app=? AND kind=?',$target,$kind),'Already shared.');
+  run('INSERT INTO hiring_tasks(app,kind,prompt,created) VALUES(?,?,?,?)',$target,$kind,field('prompt',10000),time());
+  $peer=$a['seeker'];$body=$kind.' shared';
+ }else{
+  role('seeker');
+  $reply=$kind==='Offer'?choice('response',['Request clarification','Interested','Declined']):field('response',10000);
+  check(run('UPDATE hiring_tasks SET response=? WHERE app=? AND kind=? AND response IS NULL',$reply,$target,$kind)->rowCount(),'Response unavailable.');
+  $peer=$a['owner'];$body=$kind.' response submitted';
+ }
+ run('INSERT INTO events(app,actor,message,created) VALUES(?,?,?,?)',$target,$uid,$body,time());
+ notice($peer,$body.' · '.$a['title'],'p=thread&id='.$target);break;
+ case 'scorecard':
+ role('employer');check(application($target));$scores=[];
+ foreach(['Skills','Experience','Communication'] as $key)$scores[]=$key.' '.choice($key,['1','2','3','4','5']).'/5';
+ run('INSERT INTO reviewer_notes(app,author,body,created) VALUES(?,?,?,?)',$target,$uid,implode(' · ',$scores).chr(10).field('feedback',1000),time());
+ $msg='Private scorecard saved.';break;
+ case 'boardMove':
+ role('employer');$a=application($target);
+ check($a&&$a['stage']===field('from')&&!in_array($a['stage'],['Interview','Hired','Rejected','Withdrawn']),'Reopen this application to check its status.');
+ $stage=choice('stage',['Viewed','In review','Shortlisted','Assessment','Selected','Offer']);
+ check($stage!==$a['stage'],'Choose a different stage.');
+ run('UPDATE applications SET stage=? WHERE id=?',$stage,$target);
+ run('INSERT INTO events(app,actor,message,created) VALUES(?,?,?,?)',$target,$uid,'Status • '.$stage,time());
+ notice($a['seeker'],$a['title'].' · '.$stage,'p=thread&id='.$target);break;
  case 'private_note':
  role('employer');check(application($target));
  run('INSERT INTO reviewer_notes(app,author,body,created) VALUES(?,?,?,?)',$target,$uid,field('body',1500),time());$msg='Private note saved.';break;

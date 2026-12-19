@@ -4,7 +4,7 @@ function flag($key,$label,$value=false){echo '<label class="check"><input type="
 function fields($keys,$data=[]){
  echo '<div class="fields">';foreach($keys as $k){
  $key=keyFor($k);$v=$data[$k]??'';
- if(in_array($k,['Description','Responsibilities','Objective','Achievements','Screening questions','Culture','Benefits','Mission']))area($k,$key,$v);
+ if(in_array($k,['Description','Responsibilities','Objective','Achievements','Screening questions','Culture','Benefits','Mission']))area($k==='Screening questions'?'Screening questions · one per line, up to 10':$k,$key,$v);
  elseif(in_array($k,['Working now','Urgent','Noindex','Featured']))flag($key,$k,$v);
  else input($k,$key,$v,($k==='Publish at'?'datetime-local':(str_ends_with($k,' date')?'date':'text')),'');
  }echo '</div>';

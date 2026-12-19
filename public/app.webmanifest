@@ -1,0 +1,10 @@
+{
+ "name": "HireLane",
+ "short_name": "HireLane",
+ "start_url": "./jobs",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f7f8fb",
+ "theme_color": "#214fe3",
+ "icons": [{"src":"app-icon.svg","type":"image/svg+xml","sizes":"any","purpose":"any"}]
+}

@@ -36,6 +36,7 @@ case 'review':
 case 'searchTalent':
  role('employer');check($me['verified'],'Company verification required.');credit($uid,'search');
  $args=['p'=>'talent','term'=>field('term',120,false),'place'=>field('place',100,false),'years'=>field('years',5,false),'salary'=>field('salary',6,false),'notice'=>field('notice',6,false),'status'=>field('status',64,false)];
+ if(isset($_POST['immediate']))$args['notice']='15';
  $matches=[];
  foreach(rows("SELECT u.id,u.name,u.city,u.headline,u.skills,u.bio,p.attributes FROM users u JOIN preferences p ON p.uid=u.id WHERE p.discover=1 AND u.active=1 AND u.role='seeker'") as $u){
  if(blockedPair($uid,$u['id']))continue;

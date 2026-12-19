@@ -57,6 +57,7 @@ function contact($a,$b){
  val('SELECT COUNT(*) FROM messages WHERE sender=? AND recipient=?',$y,$x);
 }
 require __DIR__.'/plans.php';
+require __DIR__.'/discovery.php';
 function ensurePrefs($i){if(!pref($i))run('INSERT INTO preferences(uid,attributes) VALUES(?,?)',$i,'{}');}
 function uploadPrivate($name,$type){
  global $uploaded;
@@ -127,7 +128,29 @@ function sendChat($peer,$text,$file=''){
  notice($peer,'Message from '.($me['company']?:$me['name']),'p=chat&id='.$uid);
 }
 function seoHead(){
- global $page;
+ global $page,$id;
+ if($page==='job'){
+  $j=findJob($id);
+  if(available($j)){
+   $origin=rtrim(defined('HIRE_ORIGIN')?HIRE_ORIGIN:(getenv('HIRE_URL')?:'http://127.0.0.1:8080'),'/');
+   $url=$origin.'/jobs/'.$id;
+   $title=$j['title'].' at '.$j['company'].' · '.$j['city'].' | HireLane';
+   $description=mb_substr(strip_tags($j['details']),0,160);
+   echo '<title>'.e($title).'</title><meta name="description" content="'.e($description).'"><link rel="canonical" href="'.e($url).'"><meta property="og:title" content="'.e($title).'"><meta property="og:description" content="'.e($description).'">';
+   $data=['@context'=>'https://schema.org','@type'=>'JobPosting','title'=>$j['title'],'description'=>nl2br(e($j['details'])),'url'=>$url,
+    'datePosted'=>date(DATE_ATOM,$j['created']),'validThrough'=>$j['deadline'].'T23:59:59+05:30',
+    'hiringOrganization'=>['@type'=>'Organization','name'=>$j['company']],
+    'employmentType'=>['Full-time'=>'FULL_TIME','Part-time'=>'PART_TIME','Internship'=>'INTERN','Contract'=>'CONTRACTOR'][$j['kind']]??'OTHER'];
+   if($j['mode']==='Remote'){
+    $data['jobLocationType']='TELECOMMUTE';
+    $data['applicantLocationRequirements']=['@type'=>'Country','name'=>'India'];
+   }else $data['jobLocation']=['@type'=>'Place','address'=>['@type'=>'PostalAddress','addressLocality'=>$j['city'],'addressCountry'=>'IN']];
+   if($j['ceiling'])$data['baseSalary']=['@type'=>'MonetaryAmount','currency'=>'INR','value'=>['@type'=>'QuantitativeValue','minValue'=>$j['pay']*100000,'maxValue'=>$j['ceiling']*100000,'unitText'=>'YEAR']];
+   echo '<script type="application/ld+json">'.json_encode($data,JSON_HEX_TAG).'</script>';
+   return;
+  }
+  echo '<meta name="robots" content="noindex">';
+ }
  $article=$page==='article'?one('SELECT * FROM articles WHERE slug=? AND published BETWEEN 1 AND ?',getv('slug'),time()):[];
  $m=decode($article['metadata']??'');
  $title=$m['SEO title']??$article['title']??cfg('SEO title','Hirelane · Careers in India');
@@ -148,6 +171,9 @@ const SUBSTATES=['Active','Trial','Past due','Suspended','Cancelled','Expired'];
 function submitSubscription($who,$plan,$state,$expires){
  check((account($who)['role']??'')==='employer'&&one('SELECT id FROM plans WHERE id=?',$plan));
  $old=sub($who);
+ if($state!=='Active'||($old['plan']??0)!=$plan||($old['state']??'')!=='Active'){
+  run('DELETE FROM cv_terms WHERE uid=?',$who);
+ }
  run('DELETE FROM subscriptions WHERE uid=?',$who);
  run('INSERT INTO subscriptions VALUES(?,?,?,?,?)',$who,$plan,$state,$expires,time());
  audit('Subscription changed',$who,['from'=>[$old['plan']??0,$old['state']??''],'to'=>[$plan,$state,$expires]]);

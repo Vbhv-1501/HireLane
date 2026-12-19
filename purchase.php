@@ -15,6 +15,7 @@ if($code){
 }
 $provider=cfg('Checkout','Off');$amount=(int)round($price*100);
 $ref='hl_'.bin2hex(random_bytes(15));$external='';$state=$amount?'Pending':'Granted';
+check($amount>0||!paidCVPlan(sub($uid)),'A free plan cannot replace your paid term.');
 if($amount&&$provider==='Off'){
  run("INSERT INTO tickets(uid,category,subject,priority,state,created) VALUES(?,'Sales',?,'Normal','Open',?)",$uid,'Upgrade request · '.$plan['name'].' · '.$cycle,time());
  $msg='Upgrade request sent to support. No charge was made.';$next='p=support';

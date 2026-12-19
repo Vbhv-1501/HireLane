@@ -5,7 +5,11 @@ case 'resume':
  role('seeker');echo '<div class="actions noprint"><button class="primary print">Print / Save PDF</button><button class="outline serif">Switch typeface</button></div>';profileCard($me);break;
 case 'hub':require __DIR__.'/home.php';break;
 case 'history':
- role('seeker');echo '<h2>Recent searches & jobs</h2>';
+ role('seeker');echo '<h2>Who viewed your profile</h2>';
+ $viewers=rows("SELECT u.id,u.company,MAX(h.created) AS visited FROM history h JOIN users u ON u.id=h.uid WHERE h.category='profile' AND h.objectid=? AND u.active=1 AND u.role='employer' GROUP BY u.id,u.company ORDER BY visited DESC LIMIT 10",$uid);
+ if(!$viewers)blank('No employer views yet.');
+ foreach($viewers as $viewer)if(!blockedPair($uid,$viewer['id']))linkTo('p=company&id='.$viewer['id'],e($viewer['company'].' · '.age($viewer['visited'])),'card');
+ echo '<h2>Recent searches & jobs</h2>';
  foreach(rows("SELECT * FROM history WHERE uid=? AND category IN ('job','search') ORDER BY id DESC LIMIT 30",$uid) as $h)linkTo($h['category']==='job'?'p=job&id='.$h['objectid']:'q='.urlencode($h['label']),e($h['label']).' · '.age($h['created']),'card');break;
 case 'companyedit':
  role('employer');$c=company($uid);titleRow('Company profile','p=profile','Edit company details');echo '<p>Complete the name, city, website and company description in Profile. Submitting this form requests approval. Current status · '.e($c['decision']??'Incomplete').'</p>';
@@ -20,14 +24,17 @@ case 'company':
  $u=account($id);check($u&&$u['active']&&$u['role']==='employer');$c=company($id);
  if(!empty($c['cover']))media('cover',$id,'cover');
  echo '<section class="card stack">'.logo($id).'<h1>'.brand($u).'</h1><p>'.e($u['bio']).'</p>';external($u['website']);recordView(decode($c['attributes']??''));echo '</section><h2>Open positions</h2>';
- foreach(rows('SELECT j.*,u.company,u.verified'.$open.' AND j.owner=?',$id) as $job)simpleJob($job);
+ foreach(rows('SELECT j.*,u.company,u.verified,z.low_inr,z.high_inr,z.unit'.$open.' AND j.owner=?',$id) as $job)simpleJob($job);
+ if($role==='seeker')action('followCompany',$id,val('SELECT 1 FROM follows WHERE uid=? AND company=?',$uid,$id)?'Unfollow company':'Follow company for new jobs');
+ $responses=one("SELECT COUNT(*) AS total,SUM(CASE WHEN EXISTS(SELECT 1 FROM events e WHERE e.app=a.id AND e.actor=j.owner AND e.created<=a.created+604800 AND e.message<>'Viewed') THEN 1 ELSE 0 END) AS replied FROM applications a JOIN jobs j ON j.id=a.job WHERE j.owner=? AND a.created BETWEEN ? AND ? AND a.stage<>'Withdrawn'",$id,time()-90*86400,time()-7*86400);
+ if($responses['total']>=5)echo '<section class="card"><h3>'.round(100*$responses['replied']/$responses['total']).'% received a hiring update within 7 days</h3><small>Based on '.$responses['total'].' applications aged 7 to 90 days. Views and withdrawals excluded.</small></section>';
  echo '<h2>Company reviews</h2>';foreach(rows("SELECT * FROM reviews WHERE company=? AND state='Approved'",$id) as $r)echo '<article class="card">'.$r['rating'].' / 5 · '.e($r['body']).'</article>';
  if($role==='seeker'){form('review',$id,'card stack');selectBox('Rating','rating',[5,4,3,2,1]);area('Your experience','body','','required');btn('Submit for review');echo '</form>';}break;
 case 'talent':case 'pool':
  role('employer');titleRow('Talent search','p=billing','Usage & plans');
  if($page==='talent'){
  form('searchTalent',0,'card stack');echo '<div class="fields">';
- foreach(['term'=>'Name, title, company, education or skill','place'=>'City or preferred location','years'=>'Minimum experience','salary'=>'Maximum expected LPA','notice'=>'Maximum notice days','status'=>'Employment status'] as $k=>$l)input($l,$k,getv($k),in_array($k,['years','salary','notice'])?'number':'text','');echo '</div>';btn('Search candidates');echo '</form>';$ids=$_SESSION['matches']??[];
+ foreach(['term'=>'Name, title, company, education or skill','place'=>'City or preferred location','years'=>'Minimum experience','salary'=>'Maximum expected LPA','notice'=>'Maximum notice days','status'=>'Employment status'] as $k=>$l)input($l,$k,getv($k),in_array($k,['years','salary','notice'])?'number':'text','');echo '</div>';flag('immediate','Available within 15 days',getv('notice')==='15');btn('Search candidates');echo '</form>';$ids=$_SESSION['matches']??[];
  }else{
  $ids=run('SELECT candidate FROM pool WHERE employer=? ORDER BY bucket DESC',$uid)->fetchAll(PDO::FETCH_COLUMN);
  echo '<h3>Saved & shortlisted</h3><form class="actions"><input type="hidden" name="p" value="compare">';
@@ -43,7 +50,7 @@ case 'candidate':
  logview('profile',$id);profileCard($user);
  echo '<div class="actions">';form('pool',$id,'actions');foreach(['Save','Shortlist','Remove'] as $b)echo '<button class="outline" name="bucket" value="'.$b.'">'.$b.'</button>';echo '</form>';
  if(contact($me,$user))linkTo('p=chat&id='.$id,'Message');
- if(!empty(pref($id)['sharecv'])&&$user['cv'])linkTo('p=resumeFile&id='.$id,'View résumé');echo '</div>';
+ if($me['verified']&&!empty(pref($id)['sharecv'])&&$user['cv'])cvButton($id);echo '</div>';
  $vacancies=rows('SELECT j.*'.$open.' AND j.owner=?',$uid);
  if($vacancies&&!empty(pref($id)['discover'])){
  form('invite',$id,'card stack');echo '<h3>Invite to apply</h3><label>Vacancy<select name="job">';

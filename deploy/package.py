@@ -18,6 +18,11 @@ def payload():
         '.htaccess': (deploy / 'htdocs.htaccess').read_bytes(),
         'private/.htaccess': (deploy / 'deny.htaccess').read_bytes(),
         'private/storage/.htaccess': (deploy / 'deny.htaccess').read_bytes(),
+        'private/discovery.php': (root / 'discovery.php').read_bytes(),
+        'private/board.php': (root / 'board.php').read_bytes(),
+        'private/db.php': (root / 'db.php').read_bytes(),
+        'private/plans.php': (root / 'plans.php').read_bytes(),
+        'private/core.php': (root / 'core.php').read_bytes(),
         'private/urls.php': (root / 'urls.php').read_bytes(),
         'private/samples.php': (root / 'samples.php').read_bytes(),
         'private/routes.php': (root / 'routes.php').read_bytes(),
@@ -26,7 +31,7 @@ def payload():
         'private/public/index.php': (root / 'public/index.php').read_bytes(),
     }
     for path in (root / 'public').iterdir():
-        if path.suffix in {'.css', '.js', '.svg', '.ttf', '.jpg', '.png', '.webp', '.ico'} or path.name in {'robots.txt', 'Inter-OFL.txt', 'OFL.txt'}:
+        if path.suffix in {'.css', '.js', '.svg', '.ttf', '.jpg', '.png', '.webp', '.ico', '.webmanifest'} or path.name in {'robots.txt', 'Inter-OFL.txt', 'OFL.txt'}:
             files[path.name] = path.read_bytes()
     for path in sorted(root.glob('*.php')):
         if path.name in {'check.php', 'cron.php', 'install.php', 'seed.php', 'hosting-config.php', 'pending-config.php', 'setup-key.php', 'setup.php'}:

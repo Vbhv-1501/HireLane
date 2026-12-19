@@ -17,7 +17,7 @@ if($tab==='saved')$jobs=array_filter($jobs,fn($j)=>in_array($j['id'],$bookmarks)
 <?php progressPhoto();?>
 <h3><?=e($me['name'])?></h3><p><?=e($me['headline']?:'Add your headline')?></p>
 <a class="primary" href="?p=profile">View profile</a>
-<div class="performance"><h3>Profile performance</h3><div class="row"><span>Profile visits<b><?=$visits?></b></span><a href="?p=invites">Invitations<b><?=$invites?></b></a></div></div>
+<div class="performance"><h3>Profile performance</h3><div class="row"><a href="?p=history">Profile visits<b><?=$visits?></b></a><a href="?p=invites">Invitations<b><?=$invites?></b></a></div></div>
 <div class="shortcuts"><?php foreach(['profile'=>'Edit profile','saved'=>'Saved jobs','history'=>'Recent searches','resume'=>'Résumé builder','tools'=>'Career tools'] as $k=>$label)navLink($k,$label);?></div>
 </aside>
 <div class="stack">

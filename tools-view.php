@@ -2,12 +2,18 @@
 check(in_array($role,['employer','seeker']));
 echo '<h1>'.($role==='seeker'?'Career tools':'Recruiter tools').'</h1>';
 if($role==='seeker'){
- $jobs=rows('SELECT j.*'.$open.' ORDER BY j.created DESC');
+ $jobs=rows('SELECT j.*,z.low_inr,z.high_inr,z.unit'.$open.' ORDER BY j.created DESC');
+ $jobs=array_map('compensation',$jobs);
  $skills=array_map('trim',explode(',',strtolower($me['skills'])));
  echo '<section class="card stack"><h3>Résumé checklist</h3><p>Profile completeness · '.completion($me).'%</p>';
  foreach(['headline','skills','bio','cv','city','phone'] as $key)if(!$me[$key])echo '<p>Complete your '.e($key).'</p>';
  foreach(['Education','Experience','Project','Skill'] as $key)if(!val('SELECT count(*) FROM portfolio WHERE uid=? AND section=?',$uid,$key))echo '<p>Add '.e($key).'</p>';
  linkTo('p=portfolio','Update career profile');echo '</section>';
+ echo '<details class="card"><summary>Monthly pay estimate</summary><div class="stack">';
+ input('Annual package in LPA','package','','number','min="0" step="0.01"');
+ input('Annual variable and non-cash benefits in ₹','variable',0,'number','min="0"');
+ input('Estimated monthly deductions in ₹','deductions',0,'number','min="0"');
+ echo '<output id="takeHome" aria-live="polite"></output><small>Based on the amounts you enter. Taxes and deductions are not calculated automatically.</small></div></details>';
  if($jobs){
  echo '<form class="card stack">';hiddenField('p','tools');echo '<label>Compare your skills with a role<select name="id">';
  foreach($jobs as $j)echo '<option value="'.$j['id'].'" '.($id==$j['id']?'selected':'').'>'.e($j['title'].' · '.$j['city']).'</option>';

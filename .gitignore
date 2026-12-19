@@ -12,3 +12,4 @@
 /release/
 /hosting-config.php
 /storage/.htaccess
+__pycache__/

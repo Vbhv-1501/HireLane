@@ -1,4 +1,19 @@
-# v3 acceptance notes
+# Hirer subscriptions and mobile updates
+
+Students can apply and retrieve their own documents for free. Paid hirers unlock a student once per calendar month in India time. Profile, application and student chat document downloads share this allowance. Student images and ordinary chat text are outside the document gate. Eligibility, sharing preferences where applicable, blocking and the current subscription are checked again at download. Application contact fields require an unlock. Information voluntarily typed in profiles or messages can still be visible.
+
+The default monthly prices are ₹799 for 20 students, ₹2,499 for 100 and ₹5,999 for 500. Existing plan configuration is preserved. The free plan, trial, zero-value grant and subscription status alone do not grant CVs. The paid period must have a corresponding positive paid transaction. Monthly credits reset on the first, even on annual plans. Renewing a plan extends the term. Switching replaces it.
+
+Checkout remains off by default. A request opens a sales ticket. After independently verifying receipt of the full price, a staff member with both Payments and Subscriptions permissions can record a unique bank reference under Admin → Subscriptions. This action records money already received. It does not transfer funds. Online checkout requires separately configured and tested provider credentials and webhooks. Never enter real payments into the test fixtures.
+
+The first request runs an additive version 4 migration. Back up the database and storage before upgrades. Historical paid terms migrate when the positive payment matches the active plan and activation timestamp. Check unmatched historical subscriptions against payment records before granting access. The hosted package does not provide a cron runner. Scheduled alerts and reminders require cron.php in a private CLI deployment with the same database.
+
+Run tests/subscriptions.py and tests/mobile.js in separate fresh demo copies on port 8080. The former needs PHP_BIN or php on PATH. The latter needs Node Playwright and BROWSER pointing to Chrome if outside the default Windows installation. Browser checks cover 320, 360, 390, 768 and 1360 px. Test payments are synthetic.
+
+## Earlier v3 acceptance notes
+
+The notes below describe the preceding build. Current changes include SQL job filtering and paging, saved filters, chat history search, decimal LPA and monthly pay, reviewed résumé imports, display time zones, assessment and offer responses, personal data export and deletion requests. An account deletion request opens a support ticket and does not automatically erase records.
+
 
 This build extends the PHP application. A separately hosted browser-only demo of v2 is independent and is not a live preview of these PHP changes. The local server is the authoritative interactive preview. Sample listings and demo credentials belong to the local seed.
 

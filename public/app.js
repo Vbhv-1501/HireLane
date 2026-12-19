@@ -67,3 +67,57 @@ if(meeting){
  stage.addEventListener('change',switchFields);
  switchFields();
 }
+
+const board=document.querySelector('.hiringBoard');
+if(board){
+ let card;
+ board.addEventListener('dragstart',event=>{
+  card=event.target.closest('article[draggable=true]');
+  if(card)event.dataTransfer.setData('text/plain',card.innerText);
+ });
+ board.addEventListener('dragend',()=>card=null);
+ for(const column of board.querySelectorAll('[data-drop]')){
+  const status=column.dataset.drop;
+  if(!status)continue;
+  column.ondragover=event=>{if(card)event.preventDefault()};
+  column.ondrop=event=>{
+   event.preventDefault();
+   if(!card||column.contains(card))return;
+   const form=card.querySelector('form');
+   form.elements.stage.value=status;
+   if(form.elements.stage.value)form.requestSubmit();
+  };
+ }
+}
+
+if('serviceWorker' in navigator&&window.isSecureContext){
+ navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(()=>{});
+}
+
+const template=document.querySelector('#stageTemplate');
+if(template){
+ template.onclick=()=>{
+  const {stage,note}=template.form.elements;
+  if(note.value.trim()&&!confirm('Replace your current note?'))return;
+  note.value=({
+   Shortlisted:'We have shortlisted your application and will be in touch with the next steps.',
+   Assessment:'Please check your application for the skills assessment and submission instructions.',
+   Interview:'Please review the interview details and confirm your availability.',
+   Rejected:'Thank you for your time and interest. We have decided to move forward with another candidate.',
+   Offer:'We are pleased to move to the offer stage. Please review the terms when they are shared.'
+  })[stage.value]||'Thank you for applying. Your application status has changed to '+stage.value+'.';
+  note.focus();
+ };
+}
+
+const payOutput=document.querySelector('#takeHome');
+if(payOutput){
+ const inputs=Array.from(payOutput.parentElement.querySelectorAll('input'));
+ const updatePay=()=>{
+  const [annual,variable,deductions]=inputs.map(input=>Number(input.value));
+  const monthly=(annual*100000-variable)/12-deductions;
+  payOutput.textContent=!annual?'':monthly<0||inputs.some(input=>!input.validity.valid)?'Check your amounts':
+   'Estimated monthly pay ₹'+Math.round(monthly).toLocaleString('en-IN');
+ };
+ inputs.forEach(input=>input.addEventListener('input',updatePay));
+}

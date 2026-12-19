@@ -16,8 +16,7 @@ if(!$t||$t['amount']!=$amount||strtoupper($entity['currency']??'')!=='INR'){$db-
 if($t['state']==='Pending'){
  run('UPDATE payments SET state=?,paid=? WHERE id=?',$paid?'Paid':'Failed',$paid?time():null,$t['id']);
  if($paid){
- $s=sub($t['uid']);$start=$s['plan']==$t['plan']&&$s['state']==='Active'?max(time(),$s['expires']):time();
- submitSubscription($t['uid'],$t['plan'],'Active',strtotime($t['cycle']==='annual'?'+1 year':'+1 month',$start));
+ activatePayment($t);
  }
  audit('Provider event',$t['id'],['event'=>$type]);
 }

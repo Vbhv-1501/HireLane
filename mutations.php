@@ -1,5 +1,9 @@
 <?php
 switch($act){
+case 'importResume':
+ role('seeker');$website=field('website',300,false);check(!$website||linkSafe($website),'Check the website URL.');
+ run('UPDATE users SET phone=?,skills=?,headline=?,website=? WHERE id=?',field('phone',30,false)?:$me['phone'],field('skills',500,false)?:$me['skills'],field('headline',150,false)?:$me['headline'],$website?:$me['website'],$uid);
+ break;
 case 'extract':
  role('seeker');
  $file=val("SELECT filekey FROM portfolio WHERE uid=? AND id=? AND section='Resume'",$uid,$target);

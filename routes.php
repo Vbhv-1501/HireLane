@@ -29,6 +29,9 @@ elseif(preg_match('~^blog/([a-z0-9-]+)$~',$path,$parts)){$page='article';$_GET['
 elseif($path==='sitemap.xml')$page='sitemap';
 elseif(in_array($path,['pricing','employers/pricing']))$page='pricing';
 $_GET['p']=$page;
+if($page==='job'&&getv('ref')&&val('SELECT 1 FROM referrals WHERE job=? AND code=?',$id,getv('ref'))){
+ $_SESSION['referral']=[$id,getv('ref')];
+}
 if($page==="google")require __DIR__."/google.php";if($page==="calendar")require __DIR__."/calendar.php";
 if(cfg('Maintenance','Off')==='On'&&$role!=='admin'&&!in_array($page,['stafflogin','webhook','recover','confirm'])&&($_POST['act']??'')!=='logout'){
  http_response_code(503);exit('Scheduled maintenance · <a href="'.e(pageUrl(['p'=>'stafflogin'])).'">Staff access</a>');
@@ -44,16 +47,26 @@ if($page==='asset'){
  $entry=one('SELECT * FROM portfolio WHERE id=?',$id);
  if($entry&&($entry['uid']==$uid||($entry['section']!=='Resume'&&candidateAllowed($entry['uid']))))serve($entry['filekey']);
  }
- if($area==='message'&&$uid)serve(val('SELECT filekey FROM messages WHERE id=? AND (sender=? OR recipient=?)',$id,$uid,$uid));
+ if($area==='message'&&$uid){
+  $m=one('SELECT * FROM messages WHERE id=? AND (sender=? OR recipient=?)',$id,$uid,$uid);
+  if($m&&$role==='employer'&&$m['recipient']==$uid&&preg_match('/[.](pdf|docx?)$/D',$m['filekey'])){
+   $doc=sharedDocument($id);if(!$doc){http_response_code(404);exit;}
+   if(!unlockedCV($uid,$doc[0]))go('p=document&id='.$id);
+  }
+  if($m)serve($m['filekey']);
+ }
  http_response_code(404);exit;
 }
 if($page==='stream'||$page==='typing')require __DIR__.'/stream.php';
 if($page==='webhook')require __DIR__.'/webhook.php';
 if($page==='sitemap')require __DIR__.'/sitemap.php';
 if($page==='export')require __DIR__.'/export.php';
-if($page==='resumeFile'){
+if($page==='resumeFile'||($page==='cv'&&$role==='employer')){
  try{
- check($uid&&$role==='employer'&&candidateAllowed($id)&&!empty(pref($id)['sharecv']));
- $db->beginTransaction();run('UPDATE revisions SET rev=rev WHERE id=1');credit($uid,'resume');$db->commit();serve(account($id)['cv']);
+  role('employer');
+  $source=cvSource($page==='cv',$id);
+  if(!$source){http_response_code(404);exit;}
+  if(!unlockedCV($uid,$source[0]))go('p=billing','Unlock this CV from the application or candidate profile first.');
+  serve($source[1]);
  }catch(Throwable $ex){if($db->inTransaction())$db->rollBack();go('p=billing','CV unavailable or limit reached.');}
 }

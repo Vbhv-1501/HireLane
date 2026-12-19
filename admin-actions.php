@@ -47,6 +47,7 @@ case 'moderate':
  run('UPDATE jobs SET title=?,details=?,state=?,deadline=?,blocked=? WHERE id=?',field('title'),field('details',12000),$state,$date,(int)isset($_POST['blocked']),$target);
  if(!one('SELECT job FROM jobinfo WHERE job=?',$target))run('INSERT INTO jobinfo(job,attributes) VALUES(?,?)',$target,'{}');
  run('UPDATE jobinfo SET featured=?,sponsored=? WHERE job=?',(int)isset($_POST['featured']),(int)isset($_POST['sponsored']),$target);
+ if(!available($j)&&available(findJob($target)))openingAlerts($target);
  notice($j['owner'],'Job review · '.$j['title'].' · '.$state,'p=manage');audit('Listing decision',$target,[$j['state'],$state]);break;
 case 'moderateReview':
  gate('Reviews');run('UPDATE reviews SET state=? WHERE id=?',choice('state',['Approved','Rejected']),$target);break;
@@ -66,10 +67,21 @@ case 'deleteContent':gate('Content');run('DELETE FROM articles WHERE id=?',$targ
 case 'plan':
  gate('Plans');$rules=[];foreach(RULES as $k=>$l)$rules[$k]=num('rule_'.$k,1000000);
  $argv=[field('name',100),num('monthly',10000000),num('annual',10000000),field('description',2000,false),encode($rules),(int)isset($_POST['visible'])];
+ if(!$argv[1]&&!$argv[2]){$rules['resume']=0;$argv[4]=encode($rules);}
  if($target===1)check(!$argv[1]&&!$argv[2],'Default plan must remain free.');
  if($target){$old=one('SELECT * FROM plans WHERE id=?',$target);run('UPDATE plans SET name=?,monthly=?,annual=?,description=?,rules=?,visible=? WHERE id=?',...array_merge($argv,[$target]));}
  else{run('INSERT INTO plans(name,monthly,annual,description,rules,visible) VALUES(?,?,?,?,?,?)',...$argv);$target=insertId();}
  audit('Plan updated',$target,['from'=>$old??null,'to'=>$argv]);break;
+case 'manualPayment':
+ gate('Subscriptions');gate('Payments');
+ $plan=num('plan',2147483647);$cycle=choice('cycle',['monthly','annual']);
+ $price=(int)val("SELECT $cycle FROM plans WHERE id=?",$plan);
+ check($price>0&&isset($_POST['received']),'Verify a paid plan and receipt of funds.');
+ $ref=strtoupper(field('reference',40));
+ check(!val('SELECT 1 FROM payments WHERE reference=?','bank_'.$ref),'Payment already recorded.');
+ run("INSERT INTO payments(reference,uid,plan,cycle,amount,provider,state,created,paid) VALUES(?,?,?,?,?,'Bank','Paid',?,?)",'bank_'.$ref,$target,$plan,$cycle,$price*100,time(),time());
+ activatePayment(['id'=>insertId(),'uid'=>$target,'plan'=>$plan,'cycle'=>$cycle]);
+ $msg='Payment recorded and subscription activated.';break;
 case 'subscription':
  gate('Subscriptions');$end=field('expires',10,false);submitSubscription($target,num('plan',2147483647),choice('state',SUBSTATES),$end?strtotime($end.' 23:59:59'):0);break;
 case 'coupon':
@@ -98,6 +110,7 @@ case 'reply':
  run('INSERT INTO replies(ticket,actor,body,internal,created) VALUES(?,?,?,?,?)',$target,$uid,field('body',4000),(int)$internal,time());break;
 case 'startTrial':
  role('employer');$plan=one("SELECT * FROM plans WHERE id=? AND visible=1",$target);
+ check(!paidCVPlan(sub($uid)),'A trial cannot replace your paid term.');
  $days=decode($plan['rules']??'')['trial']??0;
  check(cfg('Public pricing','On')==='On'&&$days>0&&!val("SELECT count(*) FROM payments WHERE uid=? AND plan=? AND state IN ('Granted','Paid')",$uid,$target),'Trial unavailable.');
  submitSubscription($uid,$target,'Trial',strtotime("+$days days"));

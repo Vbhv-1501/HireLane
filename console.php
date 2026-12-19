@@ -61,9 +61,13 @@ case 'People':case 'Companies':
  }if(!$count)blank('No matching accounts.');break;
 case 'Jobs':
  searchAdmin(['Pending','Draft','Open','Scheduled','Closed','Rejected','Expired','Blocked']);
- foreach(rows("SELECT j.*,u.company FROM jobs j JOIN users u ON u.id=j.owner ORDER BY j.id DESC") as $j){
+ foreach(rows("SELECT j.*,u.company,z.low_inr,z.high_inr,z.unit FROM jobs j LEFT JOIN job_pay z ON z.job=j.id JOIN users u ON u.id=j.owner ORDER BY j.id DESC") as $j){
  if(!found($j)||($f!=='All'&&$f!==jobState($j)))continue;
  $i=$j['id'];$x=one('SELECT * FROM jobinfo WHERE job=?',$i);$count++;
+ $flags=[];
+ if(preg_match('/(?:registration fee|security deposit|pay to apply|training fee|send money)/i',$j['details']))$flags[]='Possible payment request';
+ if(val('SELECT COUNT(*) FROM reports WHERE job=? AND resolved=0',$i))$flags[]='Open reports';
+ if($flags)echo '<small class="badge">'.e(implode(' · ',$flags)).'</small>';
  echo '<details class="card"><summary>'.e($j['title'].' · '.$j['company'].' · '.jobState($j)).'</summary>';info($j);
  echo '<small>'.val('SELECT count(*) FROM applications WHERE job=?',$i).' applications · '.stamp($j['created']).'</small>';
  form('moderate',$i);input('Title','title',$j['title']);area('Description','details',$j['details']);input('Deadline','deadline',$j['deadline'],'date');selectBox('Decision','state',['Draft','Pending','Open','Scheduled','Closed','Rejected'],$j['state']);

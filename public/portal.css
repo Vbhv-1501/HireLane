@@ -80,3 +80,19 @@ a:hover,.plain:hover,.job h3 a:hover,.company:hover{color:#1238ad}
  .performance{margin:16px 0 8px}.performance h3{display:none}.performance .row{justify-content:space-around}
  .portal .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.portal .tiles .card{padding:10px}
 }
+
+.hiringBoard{display:flex;gap:16px;overflow-x:auto;max-width:100%;scroll-snap-type:x proximity;padding-bottom:14px}
+.hiringBoard>section{flex:0 0 min(260px,90%);align-content:start;scroll-snap-align:start}
+.hiringBoard article[draggable=true]{cursor:grab}
+@media(max-width:720px){
+ .inner,.stack,.card,.row>*,.actions>*,.fields>*,label,details{min-width:0;overflow-wrap:anywhere}
+ .inner input,.inner textarea,.inner select,.inner button{max-width:100%;font-size:16px}
+ .inner button,.inner select,.inner .outline,.inner .primary{min-height:44px}
+ .hiringBoard{display:grid;grid-template-columns:minmax(0,1fr)}
+ .hiringBoard>section:has(>h3:only-child){display:none}
+}
+
+@media print{
+ body:has(.hiringTask) > :not(main),main:has(.hiringTask) > :not(.hiringTask),.hiringTask form,.hiringTask button{display:none!important}
+ .hiringTask{border:0;box-shadow:none}
+}

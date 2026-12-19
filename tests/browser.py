@@ -33,7 +33,8 @@ with sync_playwright() as w:
  thread=s.url
  visit(h,'p=apps');h.locator('a.card').first.click()
  assert 'PHP specialist' in h.inner_text('body')
- assert h.request.get(url+'p=cv&id='+thread.split('id=')[1]).status==200
+ assert 'Subscribe to unlock CVs' in h.inner_text('body')
+ assert h.request.get(url+'p=cv&id='+thread.split('id=')[1],max_redirects=0).status==303
  assert a.request.get(url+'p=cv&id='+thread.split('id=')[1]).status==404
  h.locator('[name=stage]').select_option('Interview');fill(h,starts='2099-10-10T10:00',location='Room 5',note='Tomorrow at 10 IST');click(h,'Update status')
  s.get_by_text('Tomorrow at 10 IST',exact=False).wait_for()

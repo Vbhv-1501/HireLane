@@ -18,7 +18,12 @@ function portrait(){
 }
 function brand($j){return e($j['company']).(!empty($j['sample'])?' <span class="badge">Sample</span>':($j['verified']?' <span class="verified" title="Verified employer">'.icon('tick').'</span>':''));}
 function age($t){$m=floor((time()-$t)/60);return $m<1?'Just now':($m<60?$m.'m ago':($m<1440?floor($m/60).'h ago':floor($m/1440).'d ago'));}
-function stamp($t){return date('d M Y, g:i a',$t).' IST';}
+function stamp($t){
+ global $uid;
+ static $zone;
+ $zone??=new DateTimeZone(($uid?val('SELECT zone FROM timezones WHERE uid=?',$uid):'')?:'Asia/Kolkata');
+ return (new DateTimeImmutable('@'.(int)$t))->setTimezone($zone)->format('d M Y, g:i a T');
+}
 function form($act,$id=0,$class='stack'){
  global $token;
  echo '<form method="post" enctype="multipart/form-data" class="'.$class.'"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="act" value="'.$act.'"><input type="hidden" name="target" value="'.(int)$id.'">';
@@ -36,17 +41,17 @@ function selectBox($label,$key,$options,$current=''){
 }
 function tags($skills){echo '<div class="tags">';foreach(array_filter(array_map('trim',explode(',',$skills))) as $s)echo '<span>'.e($s).'</span>';echo '</div>';}
 function info($j){
- echo '<div class="meta"><span>'.icon('pin').e($j['city']).($j['city']===$j['mode']?'':' ('.e($j['mode']).')').'</span><span>'.icon('bag').($j['exp']?$j['exp'].'+ years':'Fresher').'</span><span>'.icon('cash').($j['ceiling']?$j['pay'].'–'.$j['ceiling'].' LPA':'Undisclosed').'</span></div>';
+ echo '<div class="meta"><span>'.icon('pin').e($j['city']).($j['city']===$j['mode']?'':' ('.e($j['mode']).')').'</span><span>'.icon('bag').($j['exp']?$j['exp'].'+ years':'Fresher').'</span><span>'.icon('cash').salaryText($j).'</span></div>';
  tags($j['skills']);
 }
 function external($url){if($url)echo '<a href="'.e($url).'" target="_blank" rel="noopener noreferrer">Visit website ↗</a>';}
 function blank($s){echo '<section class="card empty">'.e($s).'</section>';}
 function navLink($p,$s){global $page;echo '<a class="'.($page===$p?'current':'').'" href="?p='.$p.'">'.$s.'</a>';}
 function jobState($j){return $j['blocked']?'Blocked':($j['state']==='Open'&&$j['deadline']<date('Y-m-d')?'Expired':$j['state']);}
-$open=" FROM jobs j JOIN users u ON u.id=j.owner WHERE j.state='Open' AND j.blocked=0 AND u.active=1 AND j.deadline>='".date('Y-m-d')."'";
+$open=" FROM jobs j LEFT JOIN job_pay z ON z.job=j.id JOIN users u ON u.id=j.owner WHERE j.state='Open' AND j.blocked=0 AND u.active=1 AND j.deadline>='".date('Y-m-d')."'";
 $companies=rows("SELECT u.id,u.company,u.verified,u.bio,u.website,COUNT(j.id) AS total".$open." GROUP BY u.id,u.company,u.verified,u.bio,u.website ORDER BY total DESC,u.id");
 $samples=[];
-if(!$companies&&in_array($page,['jobs','hub','companies','company','job'],true)){
+if($demo&&!$companies&&in_array($page,['jobs','hub','companies','company','job'],true)){
  require __DIR__.'/samples.php';
  $samples=sampleOpenings();
  $companies=array_values($samples);
@@ -57,7 +62,7 @@ $bookmarks=$uid?run('SELECT job FROM saved WHERE uid=?',$uid)->fetchAll(PDO::FET
 $applied=$uid?run('SELECT job,id FROM applications WHERE seeker=?',$uid)->fetchAll(PDO::FETCH_KEY_PAIR):[];
 if(!$uid&&!in_array($page,['jobs','companies','company','job','login','register','recover','confirm','stafflogin','pricing','blog','article']))go('p=login');
 ?>
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="<?=e($basePath)?>"><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64"><?php seoHead();?><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="brand.css"><link rel="stylesheet" href="portal.css"><script defer src="app.js"></script><script defer src="workspace.js"></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="<?=e($basePath)?>"><link rel="manifest" href="app.webmanifest"><meta name="theme-color" content="#214fe3"><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64"><?php seoHead();?><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="brand.css"><link rel="stylesheet" href="portal.css"><script defer src="app.js"></script><script defer src="workspace.js"></script></head>
 <body data-rev="<?=e($revision)?>">
 <?php require __DIR__.'/nav.php';?>
 <div id="update" hidden><button class="primary" type="button">Updates available · Refresh</button></div>
@@ -65,14 +70,20 @@ if(!$uid&&!in_array($page,['jobs','companies','company','job','login','register'
 try{
 if($page==='jobs'||$page==='saved'):
 $saved=$page==='saved';if($saved)role('seeker');
-$filters=['mode'=>['Work mode',$modes],'kind'=>['Job type',$kinds],'exp'=>['Experience',['Fresher','1–3 years','4–6 years','7+ years']],'pay'=>['Salary',['₹0–10 LPA','₹10–20 LPA','₹20+ LPA']]];
+$filters=SEARCH_OPTIONS;
 $sort=getv('sort','Most recent');
 if($q&&$role==='seeker'&&!getv('pg'))logview('search',0,$q);
-$jobs=rows("SELECT j.*,u.company,u.verified, (SELECT attributes FROM jobinfo WHERE job=j.id) AS extra,(SELECT attributes FROM companies WHERE uid=j.owner) AS industry,COALESCE((SELECT featured+sponsored FROM jobinfo WHERE job=j.id),0) AS promoted".$open.($sort==='Highest salary'?' ORDER BY j.ceiling DESC,j.created DESC':' ORDER BY promoted DESC,j.created DESC'));
+$terms=searchTerms($_GET);
+[$where,$args]=jobQuery($terms,$saved?$uid:0);
+$total=(int)val('SELECT COUNT(*)'.$where,...$args);
+$pg=max(1,min((int)getv('pg'),(int)ceil($total/8)));
+$order=$sort==='Highest salary'?'COALESCE(z.high_inr,j.ceiling*100000) DESC':'promoted DESC';
+$jobs=rows('SELECT j.*,u.company,u.verified,z.low_inr,z.high_inr,z.unit,i.attributes AS extra,COALESCE(i.featured+i.sponsored,0) AS promoted'.$where." ORDER BY $order,j.created DESC,j.id DESC LIMIT 8 OFFSET ".(($pg-1)*8),...$args);
 if(!$jobs&&$samples){
  $jobs=$samples;
  if($sort==='Highest salary')usort($jobs,fn($a,$b)=>$b['ceiling']<=>$a['ceiling']);
 }
+if($samples){
 $jobs=array_filter($jobs,function($j)use($saved,$bookmarks,$firm,$q,$city,$filters){
  if(!empty($j['sample'])&&getv('days'))return false;
  if(getv('verified')&&!$j['verified']||getv('days')&&$j['created']<time()-86400*(int)getv('days'))return false;
@@ -83,25 +94,30 @@ $jobs=array_filter($jobs,function($j)use($saved,$bookmarks,$firm,$q,$city,$filte
  if(!empty($_GET[$key])&&!in_array(in_array($key,['exp','pay'])?$opts[$idx]:$v,(array)$_GET[$key],true))return false;
  }return true;
 });
+$total=count($jobs);
+}
 $base=$saved?'?p=saved':'?';
 ?>
 <div class="hero"><div class="wrap">
 <h1><?=$saved?'Your saved jobs':(cfg('Hero')?e(cfg('Hero')):'Find your <em>next role</em>')?></h1><p><?=e(cfg("Introduction"))?></p>
-<form id="search" class="search" action="<?=e(pageUrl(['p'=>$page]))?>">
+<?php if($role==='seeker'&&$terms):?><p><?=e(searchLabel($terms))?></p><?php endif;?>
+<form id="search" class="search" action="<?=e(pageUrl(['p'=>$page]))?>"><?php if($firm)hiddenField('firm',$firm);?>
 <label><?=icon('search')?><input aria-label="Job title, skills or company" name="q" placeholder="Job title, skills or company" value="<?=e($q)?>"></label>
 <label><?=icon('pin')?><input aria-label="Location" name="city" placeholder="City or remote" value="<?=e($city)?>"></label><button class="primary">Search jobs</button></form>
-<div class="popular">Popular searches <?php foreach(['Product Designer','React','PHP','Data Analyst','Remote'] as $term):?><a href="?p=<?=$page?>&<?=$term==='Remote'?'city':'q'?>=<?=urlencode($term)?>"><?=$term?></a><?php endforeach;?></div>
+<div class="popular">Popular searches <a href="?p=jobs&amp;exp[]=Fresher">Freshers</a><a href="?p=jobs&amp;kind[]=Internship">Internships</a> <?php foreach(['Product Designer','React','PHP','Data Analyst','Remote'] as $term):?><a href="?p=<?=$page?>&<?=$term==='Remote'?'city':'q'?>=<?=urlencode($term)?>"><?=$term?></a><?php endforeach;?></div>
 </div></div>
 <main class="wrap grid">
 <aside class="card filters"><div class="row"><h3><?=icon('filter')?> Filters</h3><a href="<?=$base?>">Clear all</a></div>
 <details><summary>More filters</summary><label><input form="search" type="checkbox" name="verified" <?=getv('verified')?'checked':''?>>Verified only</label><label>Posted within<select form="search" name="days"><?php foreach([0=>'Any time',1=>'24 hours',7=>'7 days',30=>'30 days'] as $v=>$l)echo '<option value="'.$v.'" '.((int)getv('days')===$v?'selected':'').'>'.$l.'</option>';?></select></label><input type="text" name="education" placeholder="Education" form="search" value="<?=e(getv('education'))?>"></details>
 <?php foreach($filters as $key=>[$label,$opts]):?><details open><summary><?=$label?></summary>
 <?php foreach($opts as $opt):?><label><input type="checkbox" form="search" name="<?=$key?>[]" value="<?=e($opt)?>" <?=in_array($opt,(array)($_GET[$key]??[]))?'checked':''?>><?=e($opt)?></label><?php endforeach;?></details><?php endforeach;?></aside>
-<div class="stack results"><div class="row"><h2><?=count($jobs)?> <?=$saved?'saved':($samples?'sample':'open')?> job<?=count($jobs)===1?'':'s'?></h2><label class="sort">Sort by <select form="search" name="sort"><option>Most recent</option><option <?=$sort==='Highest salary'?'selected':''?>>Highest salary</option></select></label></div>
+<div class="stack results"><?php if($saved&&$total>=2):?>
+<details class="card"><summary>Compare saved jobs on this page</summary>
+<?php foreach($jobs as $item)echo '<div class="event"><strong>'.e($item['title'].' · '.$item['company']).'</strong><p>'.e(salaryText($item).' · '.$item['mode'].' · '.$item['city'].' · '.$item['exp'].'+ years').'</p><small>Apply by '.e($item['deadline']).'</small></div>';?>
+</details><?php endif;?><div class="row"><h2><?=$total?> <?=$saved?'saved':($samples?'sample':'open')?> job<?=$total===1?'':'s'?></h2><label class="sort">Sort by <select form="search" name="sort"><option>Most recent</option><option <?=$sort==='Highest salary'?'selected':''?>>Highest salary</option></select></label></div>
 <?php if($firm):?><a href="?">Clear company filter ×</a><?php endif;
 if(!$jobs)blank($saved?'No matching saved openings. Use the bookmark icon to save a job.':'No matches. Try a broader search or clear the filters.');
-$pg=max(1,min((int)getv('pg'),ceil(count($jobs)/8)));
-foreach(array_slice($jobs,($pg-1)*8,8) as $j):$jid=$j['id'];?>
+foreach($jobs as $j):$jid=$j['id'];?>
 <article class="card job"><div class="row"><div class="identity"><?=logo($j['owner'])?><div><h3><a href="?p=job&id=<?=$jid?>"><?=e($j['title'])?></a></h3><?=brand($j)?></div></div>
 <?php if(!empty($j['sample'])):echo '<small>Preview only</small>';
 elseif($role==='seeker'):action('save',$jid,icon('save').'<span class="sr">Toggle saved job</span>',in_array($jid,$bookmarks)?'plain marked':'plain');
@@ -109,11 +125,11 @@ elseif(!$uid):?><a class="plain" aria-label="Sign in to save" href="?p=login&id=
 <?php if($j['promoted'])echo '<span class="badge">Promoted</span>';if(!empty(decode($j['extra'])['Urgent']))echo '<span class="badge">Urgent</span>';info($j);?>
 <div class="row bottom"><span><?=!empty($j['sample'])?'Sample listing':icon('clock').' '.age($j['created'])?> &nbsp; · &nbsp; <?=e($j['kind'])?></span><a href="?p=job&id=<?=$jid?>"><?=isset($applied[$jid])?'Applied ✓':'View job '.icon('arrow')?></a></div></article>
 <?php endforeach;?>
-<div class="pages"><?php for($n=1;$n<=ceil(count($jobs)/8);$n++)echo '<a class="'.($pg==$n?'primary':'outline').'" href="?'.e(http_build_query(array_merge($_GET,['pg'=>$n]))).'">'.$n.'</a>';?></div>
+<div class="pages"><?php for($n=max(1,$pg-3);$n<=min($pg+3,ceil($total/8));$n++)echo '<a class="'.($pg==$n?'primary':'outline').'" href="?'.e(http_build_query(array_merge($_GET,['pg'=>$n]))).'">'.$n.'</a>';?></div>
 </div>
 <aside class="stack side">
 <?php if(!$uid||$role==='seeker'):?><section class="card alert"><img src="mail.svg" alt=""><h3>Get job alerts</h3><p>Be the first to know about new roles matching your search.</p>
-<?php if(!$uid):?><a class="primary" href="?p=login"><?=icon('bell')?> Create alert</a><?php else:form('alert');input('Keywords','keyword',$q,'text','');input('Location','city',$city,'text','');btn('Create alert');echo '</form>';endif;?></section><?php endif;?>
+<?php if(!$uid):?><a class="primary" href="?p=login"><?=icon('bell')?> Create alert</a><?php else:form('alert');hiddenField('filters',encode($terms));$other=array_diff_key($terms,['q'=>1,'city'=>1]);if($other)echo '<small>'.e(searchLabel($other)).'</small>';input('Keywords','keyword',$q,'text','');input('Location','city',$city,'text','');btn('Create alert');echo '</form>';endif;?></section><?php endif;?>
 <section class="card"><h3>Companies hiring</h3>
 <?php foreach(array_slice($companies,0,5) as $c):?><a class="company" href="?p=company&amp;id=<?=$c['id']?>"><?=logo($c['id'])?><span><strong><?=e($c['company'])?></strong><small><?=$c['total']?> open roles</small></span>›</a><?php endforeach;?><a href="?p=companies">All companies <?=icon('arrow')?></a></section>
 </aside></main>

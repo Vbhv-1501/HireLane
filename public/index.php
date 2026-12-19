@@ -16,7 +16,7 @@ function go($path,$message=''){
 function getv($k,$def=''){return is_string($_GET[$k]??null)?trim($_GET[$k]):$def;}
 function check($ok,$msg='Access denied.'){if(!$ok)throw new DomainException($msg);}
 function role($r){global $role;check($r===$role);}
-function findJob($id){return one("SELECT j.*,u.company,u.verified,u.bio,u.website,u.active FROM jobs j JOIN users u ON u.id=j.owner WHERE j.id=?",$id);}
+function findJob($id){return compensation(one("SELECT j.*,z.low_inr,z.high_inr,z.unit,u.company,u.verified,u.bio,u.website,u.active FROM jobs j LEFT JOIN job_pay z ON z.job=j.id JOIN users u ON u.id=j.owner WHERE j.id=?",$id));}
 function available($j){return $j&&$j['active']&&!$j['blocked']&&$j['state']==='Open'&&$j['deadline']>=date('Y-m-d');}
 function application($id){
  global $uid;
@@ -34,6 +34,7 @@ function matches($j,$q,$city){
  return (!$q||stripos($j['title'].' '.$j['company'].' '.$j['skills'].' '.($j['extra']??'').' '.($j['industry']??''),$q)!==false)&&(!$city||stripos($j['city'].' '.$j['mode'],$city)!==false);
 }
 require dirname(__DIR__).'/core.php';
+upgradeMarketplace();
 if(isset($_SESSION['id'])&&time()-($_SESSION['last']??0)>3600)$_SESSION=[];
 if(!in_array(getv('p'),['version','stream','typing']))$_SESSION['last']=time();
 $me=one('SELECT * FROM users WHERE id=? AND active=1',$_SESSION['id']??0);
@@ -49,9 +50,7 @@ $revision=val('SELECT rev FROM revisions WHERE id=1').'-'.$uid.'-'.date('Ymd');
 if($page==='version'){header('Content-Type: text/plain');exit($revision);}
 if($page==='cv'){
  $file=$id?(application($id)['cv']??''):($me['cv']??'');
- if($role==='employer'&&$file){try{$db->beginTransaction();run('UPDATE revisions SET rev=rev WHERE id=1');credit($uid,'resume');$db->commit();}catch(Throwable $e){$db->rollBack();go('p=billing','CV limit reached.');}}
- if(!$file||!is_file($path=dirname(__DIR__).'/storage/'.$file)){http_response_code(404);exit;}
- header('Content-Type: application/octet-stream');header('Content-Disposition: attachment; filename="resume.'.pathinfo($file,PATHINFO_EXTENSION).'"');readfile($path);exit;
+ serve($file);
 }
 if($_SERVER['REQUEST_METHOD']==='POST')require dirname(__DIR__).'/actions.php';
 ob_start('cleanLinks');
